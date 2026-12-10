@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../screens/log/login_screen.dart';
+import 'screens/manager/manager_main_screen.dart';
 import 'services/theme_service.dart';
-import '../../themes/app_theme.dart';
+import 'themes/app_theme.dart';
 
 // Point de départ de l'application.
 void main() {
@@ -21,14 +21,14 @@ class MyApp extends StatelessWidget {
       builder: (context, mode, _) {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
-          title: 'Espace agent',
+          title: 'Espace responsable',
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: mode,
-          // L'application démarre sur la page de connexion.
-          home: const LoginScreen(),
+          // Pour tester : on ouvre directement l'espace administrateur.
+          home: const  ManagerMainScreen(),
         );
       },
     );
   }
-} 
+}

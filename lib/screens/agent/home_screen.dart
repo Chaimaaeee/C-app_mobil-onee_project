@@ -69,8 +69,6 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 6),
 
-          // Les 2 dernières demandes. Cette partie se met à jour toute seule
-          // quand une nouvelle demande est envoyée.
           Text('Dernières demandes', style: titleStyle),
           const SizedBox(height: 8),
           ValueListenableBuilder<List<RequestItem>>(
