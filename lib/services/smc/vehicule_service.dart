@@ -2,35 +2,36 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/smc/vehicule.dart';
 
-// Service des VÉHICULES : les données du parc automobile et leurs règles
-// (recherche, statistiques, validation, ajout, modification, suppression).
-// Il ne dépend d'aucun autre service.
-// Données de test pour l'instant : pour brancher le back end, on ne change
-// que l'intérieur de ce fichier.
+import '../api.dart';
+
 class VehicleService extends ChangeNotifier {
   VehicleService._();
   static final VehicleService instance = VehicleService._();
 
-  int _prochainId = 100;
+  final _vehicles = <Vehicle>[];
+  void clear() {
+    _vehicles.clear();
+    notifyListeners();
+  }
 
-  final List<Vehicle> _vehicles = [
-    const Vehicle(
-      id: 1,
-      matricule: '35690 - 6 - ب',
-      marque: 'Renault',
-      modele: 'Talisman',
-      situation: VehicleStatus.enMission,
-    ),
-    const Vehicle(id: 2, matricule: '78124-48', marque: 'Dacia', modele: 'Dokker'),
-    const Vehicle(
-      id: 3,
-      matricule: '91245 - 25 - د',
-      marque: 'Renault',
-      modele: 'Mégane',
-    ),
-    const Vehicle(id: 4, matricule: 'u76526798', marque: 'Renault', modele: 'Express'),
-  ];
-
+  Vehicle parse(Map<String, dynamic> row) => Vehicle(
+    id: row['id'],
+    matricule: row['matricule'],
+    marque: row['marque'],
+    modele: row['modele'] ?? '',
+    situation: switch (row['statut']) {
+      'disponible' => VehicleStatus.disponible,
+      'en_mission' => VehicleStatus.enMission,
+      _ => VehicleStatus.maintenance,
+    },
+  );
+  Future<void> refresh() async {
+    final rows = await Api.list('/smc/parc');
+    _vehicles
+      ..clear()
+      ..addAll(rows.map(parse));
+    notifyListeners();
+  }
   // ---------- Lecture ----------
 
   List<Vehicle> get vehicles => List.unmodifiable(_vehicles);
@@ -78,44 +79,42 @@ class VehicleService extends ChangeNotifier {
 
   // ---------- Ajouter, modifier, supprimer ----------
 
-  void addVehicle({
+  Future<void> save(
+    Vehicle? vehicle, {
     required String matricule,
     required String marque,
-    String modele = '',
+    required String modele,
     required VehicleStatus situation,
-  }) {
-    _vehicles.add(Vehicle(
-      id: _prochainId++,
-      matricule: matricule.trim(),
-      marque: marque.trim(),
-      modele: modele.trim(),
-      situation: situation,
-    ));
-    notifyListeners();
-  }
-
-  void updateVehicle(
-    Vehicle vehicle, {
-    required String matricule,
-    required String marque,
-    String modele = '',
-    required VehicleStatus situation,
-  }) {
-    final i = _vehicles.indexWhere((v) => v.id == vehicle.id);
-    if (i == -1) return;
-    _vehicles[i] = vehicle.copyWith(
-      matricule: matricule.trim(),
-      marque: marque.trim(),
-      modele: modele.trim(),
-      situation: situation,
+  }) async {
+    final result = await Api.call(
+      vehicle == null ? '/smc/parc' : '/smc/parc/${vehicle.id}',
+      method: vehicle == null ? 'POST' : 'PUT',
+      body: {
+        'matricule': matricule.trim(),
+        'marque': marque.trim(),
+        'modele': modele.trim(),
+        'statut': switch (situation) {
+          VehicleStatus.disponible => 'disponible',
+          VehicleStatus.enMission => 'en_mission',
+          VehicleStatus.maintenance => 'en_maintenance',
+        },
+      },
     );
+    final saved = parse(result['data']);
+    _vehicles.removeWhere((v) => v.id == saved.id);
+    _vehicles.add(saved);
     notifyListeners();
   }
 
   // Renvoie un message d'erreur, ou null si le véhicule est supprimé.
-  String? deleteVehicle(Vehicle vehicle) {
+  Future<String?> deleteVehicle(Vehicle vehicle) async {
     if (vehicle.situation == VehicleStatus.enMission) {
       return 'Impossible : ce véhicule est actuellement en mission.';
+    }
+    try {
+      await Api.call("/smc/parc/${vehicle.id}", method: "DELETE");
+    } catch (e) {
+      return e.toString();
     }
     _vehicles.removeWhere((v) => v.id == vehicle.id);
     notifyListeners();

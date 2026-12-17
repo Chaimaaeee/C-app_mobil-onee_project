@@ -1,46 +1,43 @@
-
 import 'package:flutter/material.dart';
- 
+
 import '../../models/conge_request.dart';
 import '../../services/agent_service.dart';
 import '../../services/request_service.dart';
 import '../../widgets/agent/agent_info_card.dart';
 import '../../widgets/agent/date_field.dart';
 import '../../widgets/agent/field_decoration.dart';
- 
+
 const _gap = SizedBox(height: 12);
- 
+
 // Formulaire de demande de congé.
 class LeaveFormScreen extends StatefulWidget {
   const LeaveFormScreen({super.key});
- 
+
   @override
   State<LeaveFormScreen> createState() => _LeaveFormScreenState();
 }
- 
+
 class _LeaveFormScreenState extends State<LeaveFormScreen> {
   // La clé du formulaire sert à vérifier tous les champs d'un coup.
   final _formKey = GlobalKey<FormState>();
   final _remplacantController = TextEditingController();
   final _motifController = TextEditingController();
- 
+
   String? _type;
   DateTime? _debut;
   DateTime? _fin;
-  bool _sending = false; 
- 
+  bool _sending = false;
+
   @override
   void dispose() {
     _remplacantController.dispose();
     _motifController.dispose();
     super.dispose();
   }
- 
-  Future<void> _submit() async {
 
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
- 
-    
+
     final request = CongeRequest(
       type: _type!,
       remplacant: _remplacantController.text.trim(),
@@ -48,34 +45,31 @@ class _LeaveFormScreenState extends State<LeaveFormScreen> {
       dateFin: _fin!,
       motif: _motifController.text.trim(),
     );
- 
+
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
-    final agent = AgentService.agent;
- 
-    // 3. Règle : un congé annuel ne peut pas dépasser le solde disponible.
-    if (_type == 'Annuel' && request.nbJours > agent.soldeDisponible) {
-      messenger.showSnackBar(SnackBar(
-        content: Text(
-            'Solde insuffisant : ${agent.soldeDisponible} jour(s) disponible(s).'),
-      ));
+    setState(() => _sending = true);
+    try {
+      await RequestService.submitLeave(request);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _sending = false);
+        messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+      }
       return;
     }
- 
-    // 4. Envoyer, puis revenir à la page précédente.
-    setState(() => _sending = true);
-    await RequestService.submitLeave(request);
+    if (!mounted) return;
     messenger.showSnackBar(
       const SnackBar(content: Text('Demande envoyée (en attente).')),
     );
     navigator.pop();
   }
- 
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final datesOk = _debut != null && _fin != null && !_fin!.isBefore(_debut!);
- 
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Demande de congé'),
@@ -90,7 +84,7 @@ class _LeaveFormScreenState extends State<LeaveFormScreen> {
             children: [
               AgentInfoCard(agent: AgentService.agent),
               _gap,
- 
+
               // Type de congé (liste déroulante).
               DropdownButtonFormField<String>(
                 decoration: fieldDecoration(label: 'Type de congé *'),
@@ -99,26 +93,27 @@ class _LeaveFormScreenState extends State<LeaveFormScreen> {
                     DropdownMenuItem(value: t, child: Text(t)),
                 ],
                 onChanged: (value) => setState(() => _type = value),
-                validator: (v) => v == null ? 'Choisissez un type de congé' : null,
+                validator: (v) =>
+                    v == null ? 'Choisissez un type de congé' : null,
               ),
               _gap,
- 
+
               TextFormField(
                 controller: _remplacantController,
                 decoration: fieldDecoration(
                   label: 'Remplaçant pendant l\'absence',
-                  hint: 'Nom du collègue',
+                  hint: 'Matricule du collègue',
                 ),
               ),
               _gap,
- 
+
               DateField(
                 label: 'Date de début *',
                 value: _debut,
                 onPicked: (d) => setState(() => _debut = d),
               ),
               _gap,
- 
+
               DateField(
                 label: 'Date de fin *',
                 value: _fin,
@@ -131,7 +126,7 @@ class _LeaveFormScreenState extends State<LeaveFormScreen> {
                   return null;
                 },
               ),
- 
+
               // Durée calculée automatiquement.
               if (datesOk)
                 Padding(
@@ -168,4 +163,3 @@ class _LeaveFormScreenState extends State<LeaveFormScreen> {
     );
   }
 }
- 

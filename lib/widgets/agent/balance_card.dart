@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 // Widget : une case avec un solde de congés (ex : "Solde disponible : 17 j").
 class BalanceCard extends StatelessWidget {
   final String label;
-  final int days;
+  final num days;
 
   const BalanceCard({super.key, required this.label, required this.days});
 
@@ -21,14 +21,19 @@ class BalanceCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label,
-              style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+          Text(
+            label,
+            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+          ),
           const SizedBox(height: 2),
-          Text('$days j',
-              style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w500,
-                  color: colors.onSurface)),
+          Text(
+            '$days j',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w500,
+              color: colors.onSurface,
+            ),
+          ),
         ],
       ),
     );

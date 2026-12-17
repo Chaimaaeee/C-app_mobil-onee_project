@@ -42,9 +42,9 @@ class _CombinedDialogState extends State<_CombinedDialog> {
 
   // Les autres missions cochées.
   List<SmcMissionRequest> get _selection => [
-        for (final m in MissionRequestService.instance.combinableWith(widget.main))
-          if (_cochees.contains(m.id)) m,
-      ];
+    for (final m in MissionRequestService.instance.combinableWith(widget.main))
+      if (_cochees.contains(m.id)) m,
+  ];
 
   // Véhicules libres sur la période choisie.
   List<Vehicle> get _vehicules {
@@ -65,14 +65,15 @@ class _CombinedDialogState extends State<_CombinedDialog> {
     });
   }
 
-  void _affecter() {
-    final erreur = MissionRequestService.instance.assignCombined(
+  Future<void> _affecter() async {
+    final erreur = await MissionRequestService.instance.assignCombined(
       main: widget.main,
       others: _selection,
       aller: _aller,
       retour: _retour,
       vehicleId: _vehicleId,
     );
+    if (!mounted) return;
     if (erreur != null) {
       setState(() => _erreur = erreur);
       return;
@@ -87,8 +88,13 @@ class _CombinedDialogState extends State<_CombinedDialog> {
       agentNom: toutes.map((m) => m.agentName).join(', '),
     );
     if (motif == null || !mounted) return;
-    MissionRequestService.instance.refuse(toutes, motif);
-    if (mounted) Navigator.pop(context, AssignOutcome.refused);
+    final failure = await MissionRequestService.instance.refuse(toutes, motif);
+    if (!mounted) return;
+    if (failure != null) {
+      setState(() => _erreur = failure);
+      return;
+    }
+    Navigator.pop(context, AssignOutcome.refused);
   }
 
   @override
@@ -118,13 +124,15 @@ class _CombinedDialogState extends State<_CombinedDialog> {
                 border: Border.all(color: c.primary),
               ),
               child: Text.rich(
-                TextSpan(children: [
-                  const TextSpan(text: 'Trajet : '),
-                  TextSpan(
-                    text: main.trajet,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ]),
+                TextSpan(
+                  children: [
+                    const TextSpan(text: 'Trajet : '),
+                    TextSpan(
+                      text: main.trajet,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
                 style: TextStyle(color: c.onPrimaryContainer),
               ),
             ),

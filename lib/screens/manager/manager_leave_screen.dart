@@ -27,15 +27,31 @@ class _ManagerLeavesScreenState extends State<ManagerLeavesScreen> {
       ..showSnackBar(SnackBar(content: Text(texte)));
   }
 
-  void _valider(ManagerLeaveRequest l) {
-    ManagerService.instance.decideLeave(l.id, valider: true);
-    _message('Demande de ${l.agentName} validée.');
+  Future<void> _valider(ManagerLeaveRequest l) async {
+    try {
+      await ManagerService.instance.decideLeave(l.id, valider: true);
+    } catch (e) {
+      if (mounted) _message(e.toString());
+      return;
+    }
+    if (!mounted) return;
+    _message('Demande de ${l.agentName} acceptée.');
   }
 
   Future<void> _refuser(ManagerLeaveRequest l) async {
     final motif = await showRefuseDialog(context, agentNom: l.agentName);
     if (motif == null || !mounted) return;
-    ManagerService.instance.decideLeave(l.id, valider: false, motif: motif);
+    try {
+      await ManagerService.instance.decideLeave(
+        l.id,
+        valider: false,
+        motif: motif,
+      );
+    } catch (e) {
+      if (mounted) _message(e.toString());
+      return;
+    }
+    if (!mounted) return;
     _message('Demande de ${l.agentName} refusée.');
   }
 

@@ -9,6 +9,18 @@ import '../../widgets/agent/notification_tile.dart';
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
 
+  Future<void> _read(BuildContext context, [int? id]) async {
+    try {
+      await NotificationService.markAsRead(id);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -18,8 +30,10 @@ class NotificationsScreen extends StatelessWidget {
       builder: (context, list, _) {
         if (list.isEmpty) {
           return Center(
-            child: Text('Aucune notification',
-                style: TextStyle(color: colors.onSurfaceVariant)),
+            child: Text(
+              'Aucune notification',
+              style: TextStyle(color: colors.onSurfaceVariant),
+            ),
           );
         }
 
@@ -34,13 +48,15 @@ class NotificationsScreen extends StatelessWidget {
                 Expanded(
                   child: Text(
                     unread == 0 ? 'Tout est lu' : '$unread non lue(s)',
-                    style:
-                        TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
                 ),
                 if (unread > 0)
                   TextButton(
-                    onPressed: NotificationService.markAllAsRead,
+                    onPressed: () => _read(context),
                     child: const Text('Tout marquer comme lu'),
                   ),
               ],
@@ -49,7 +65,7 @@ class NotificationsScreen extends StatelessWidget {
             for (final n in list)
               NotificationTile(
                 notification: n,
-                onTap: () => NotificationService.markAsRead(n.id),
+                onTap: () => _read(context, n.id),
               ),
           ],
         );

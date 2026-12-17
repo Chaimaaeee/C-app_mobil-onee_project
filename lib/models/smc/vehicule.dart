@@ -1,9 +1,12 @@
 // Situation d'un véhicule.
-enum VehicleStatus { disponible, enMission }
+enum VehicleStatus { disponible, enMission, maintenance }
 
 extension VehicleStatusText on VehicleStatus {
-  String get label =>
-      this == VehicleStatus.disponible ? 'Disponible' : 'En mission';
+  String get label => this == VehicleStatus.disponible
+      ? 'Disponible'
+      : this == VehicleStatus.maintenance
+      ? 'En maintenance'
+      : 'En mission';
 }
 
 // Modèle : un véhicule du parc automobile.

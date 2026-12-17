@@ -53,25 +53,25 @@ class _VehicleFormDialogState extends State<_VehicleFormDialog> {
     super.dispose();
   }
 
-  void _enregistrer() {
+  Future<void> _enregistrer() async {
     if (!_formKey.currentState!.validate()) return;
-
-    if (_modification) {
-      VehicleService.instance.updateVehicle(
-        widget.vehicle!,
+    try {
+      await VehicleService.instance.save(
+        widget.vehicle,
         matricule: _matricule.text,
         marque: _marque.text,
         modele: _modele.text,
         situation: _situation,
       );
-    } else {
-      VehicleService.instance.addVehicle(
-        matricule: _matricule.text,
-        marque: _marque.text,
-        modele: _modele.text,
-        situation: _situation,
-      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+      return;
     }
+    if (!mounted) return;
     Navigator.pop(context, true);
   }
 
@@ -99,8 +99,10 @@ class _VehicleFormDialogState extends State<_VehicleFormDialog> {
                   label: 'Matricule *',
                   hint: 'Ex : 12345-A-1',
                 ),
-                validator: (v) => VehicleService.instance
-                    .validateMatricule(v, excludeId: widget.vehicle?.id),
+                validator: (v) => VehicleService.instance.validateMatricule(
+                  v,
+                  excludeId: widget.vehicle?.id,
+                ),
               ),
               const SizedBox(height: 18),
               TextFormField(

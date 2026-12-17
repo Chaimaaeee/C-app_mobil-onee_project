@@ -1,4 +1,3 @@
-
 class Agent {
   final String nom;
   final String role;
@@ -9,8 +8,8 @@ class Agent {
   final String email;
   final String telephone;
   final String adresse;
-  final int soldeDisponible; 
-  final int soldeAnnuel; 
+  final num soldeDisponible;
+  final num soldeAnnuel;
 
   const Agent({
     required this.nom,

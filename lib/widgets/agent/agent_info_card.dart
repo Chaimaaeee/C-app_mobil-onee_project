@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/agent.dart';
-import '../agent/app-card.dart';
+import '../agent/app_card.dart';
 // Widget : le petit bloc "Agent" affiché en haut des formulaires.
 // Ces informations ne se modifient pas (elles viennent de l'administration).
 class AgentInfoCard extends StatelessWidget {

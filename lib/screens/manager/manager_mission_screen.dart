@@ -27,15 +27,31 @@ class _ManagerMissionsScreenState extends State<ManagerMissionsScreen> {
       ..showSnackBar(SnackBar(content: Text(texte)));
   }
 
-  void _valider(ManagerMissionRequest m) {
-    ManagerService.instance.decideMission(m.id, valider: true);
-    _message('Demande de ${m.agentName} validée.');
+  Future<void> _valider(ManagerMissionRequest m) async {
+    try {
+      await ManagerService.instance.decideMission(m.id, valider: true);
+    } catch (e) {
+      if (mounted) _message(e.toString());
+      return;
+    }
+    if (!mounted) return;
+    _message('Demande de ${m.agentName} acceptée.');
   }
 
   Future<void> _refuser(ManagerMissionRequest m) async {
     final motif = await showRefuseDialog(context, agentNom: m.agentName);
     if (motif == null || !mounted) return;
-    ManagerService.instance.decideMission(m.id, valider: false, motif: motif);
+    try {
+      await ManagerService.instance.decideMission(
+        m.id,
+        valider: false,
+        motif: motif,
+      );
+    } catch (e) {
+      if (mounted) _message(e.toString());
+      return;
+    }
+    if (!mounted) return;
     _message('Demande de ${m.agentName} refusée.');
   }
 

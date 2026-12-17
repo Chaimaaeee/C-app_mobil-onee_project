@@ -1,179 +1,90 @@
 import 'package:flutter/foundation.dart';
+import 'api.dart';
 
 import '../models/manager/manager_leave_request.dart';
 import '../models/manager/manager_mission_request.dart';
 import '../models/manager/manager_notification.dart';
 import '../models/manager/manager_request_status.dart';
 
-// Service : les demandes reçues par le responsable et ses notifications.
-// Données de test (d'après le rapport) : on les remplacera par le back end.
-// Chaque fonction qui change quelque chose appelle notifyListeners() :
-// c'est ce qui met les écrans à jour.
 class ManagerService extends ChangeNotifier {
   ManagerService._();
   static final ManagerService instance = ManagerService._();
 
-  int _prochainId = 100; // pour les nouvelles notifications
+  final _leaves = <ManagerLeaveRequest>[];
+  final _missions = <ManagerMissionRequest>[];
+  final _notifications = <ManagerNotification>[];
+  final _nouvelles = <int>{};
+  void clear() {
+    _leaves.clear();
+    _missions.clear();
+    _notifications.clear();
+    _nouvelles.clear();
+    notifyListeners();
+  }
 
-  // Les notifications "nouvelles" pendant la visite de la page Notifications :
-  // elles sont déjà marquées comme lues, mais restent mises en évidence
-  // tant que le responsable reste sur cet onglet.
-  final Set<int> _nouvelles = {};
-
-  final List<ManagerLeaveRequest> _leaves = [
-    ManagerLeaveRequest(
-      id: 1,
-      agentName: 'Hicham Amraoui',
-      matricule: '247678',
-      grade: 'Agent',
-      service: 'Service Maintenance',
-      division: 'Division Industrielle',
-      situation: 'Titulaire',
-      dateDemande: DateTime(2026, 6, 8, 9, 15),
-      typeConge: 'Exceptionnel',
-      dateDebut: DateTime(2026, 6, 12),
-      dateFin: DateTime(2026, 6, 14),
-      telephone: '0661234567',
-      adresse: 'Errachidia',
-      soldeDisponible: 17,
-      motif: 'Événement familial.',
-    ),
-    ManagerLeaveRequest(
-      id: 2,
-      agentName: 'Ali Abidi',
-      matricule: '247542',
-      grade: 'Agent',
-      service: 'Services RH',
-      division: 'Division Ressources',
-      situation: 'Titulaire',
-      dateDemande: DateTime(2026, 6, 10, 10, 30),
-      typeConge: 'Annuel',
-      dateDebut: DateTime(2026, 6, 24),
-      dateFin: DateTime(2026, 6, 27),
-      remplacant: 'Hicham Amraoui',
-      telephone: '0678543267',
-      adresse: 'Errachidia',
-      soldeDisponible: 17,
-      motif: 'Congé annuel.',
-    ),
-    ManagerLeaveRequest(
-      id: 3,
-      agentName: 'Ali Abidi',
-      matricule: '247542',
-      grade: 'Agent',
-      service: 'Services RH',
-      division: 'Division Ressources',
-      situation: 'Titulaire',
-      dateDemande: DateTime(2026, 6, 28, 8, 50),
-      typeConge: 'Maladie',
-      dateDebut: DateTime(2026, 7, 1),
-      dateFin: DateTime(2026, 7, 5),
-      telephone: '0678543267',
-      adresse: 'Errachidia',
-      soldeDisponible: 17,
-      motif:
-          'Je sollicite un congé de maladie pour des raisons de santé, conformément à la période indiquée dans ma demande.',
-      status: ManagerRequestStatus.validee,
-    ),
-    ManagerLeaveRequest(
-      id: 4,
-      agentName: 'Ali Abidi',
-      matricule: '247542',
-      grade: 'Agent',
-      service: 'Services RH',
-      division: 'Division Ressources',
-      situation: 'Titulaire',
-      dateDemande: DateTime(2026, 6, 30, 14, 20),
-      typeConge: 'Annuel',
-      dateDebut: DateTime(2026, 7, 15),
-      dateFin: DateTime(2026, 7, 19),
-      remplacant: 'Hicham Amraoui',
-      telephone: '0678543267',
-      adresse: 'Errachidia',
-      soldeDisponible: 17,
-      motif: 'Congé annuel.',
-      status: ManagerRequestStatus.refusee,
-      motifRefus:
-          "La période demandée coïncide avec une activité nécessitant la mobilisation de toute l'équipe.",
-    ),
-  ];
-
-  final List<ManagerMissionRequest> _missions = [
-    ManagerMissionRequest(
-      id: 1,
-      agentName: 'Hicham Amraoui',
-      matricule: '247678',
-      grade: 'Agent',
-      service: 'Service Maintenance',
-      division: 'Division Industrielle',
-      situation: 'Titulaire',
-      dateDemande: DateTime(2026, 7, 8, 8, 22),
-      objet: 'Réunion de coordination',
-      trajet: 'Fès – Errachidia',
-      dateAller: DateTime(2026, 7, 8),
-      dateRetour: DateTime(2026, 7, 9),
-      transport: 'Véhicule de service',
-      observations:
-          "Réunion de coordination avec les services administratifs afin d'assurer le suivi des dossiers du personnel.",
-    ),
-    ManagerMissionRequest(
-      id: 2,
-      agentName: 'Ali Abidi',
-      matricule: '247542',
-      grade: 'Agent',
-      service: 'Services RH',
-      division: 'Division Ressources',
-      situation: 'Titulaire',
-      dateDemande: DateTime(2026, 7, 6, 9, 0),
-      objet: 'Mission de représentation',
-      trajet: 'Errachidia',
-      dateAller: DateTime(2026, 7, 7),
-      dateRetour: DateTime(2026, 7, 8),
-      transport: 'Véhicule personnel',
-      observations:
-          "Représentation de la direction lors d'une réunion et d'un événement officiel.",
-      status: ManagerRequestStatus.validee,
-    ),
-  ];
-
-  final List<ManagerNotification> _notifications = [
-    ManagerNotification(
-      id: 1,
-      message: 'Nouvelle demande de congé (exceptionnel) de Hicham Amraoui.',
-      date: DateTime(2026, 7, 8, 8, 45),
-      type: ManagerNotificationType.nouvelleDemande,
-    ),
-    ManagerNotification(
-      id: 2,
-      message:
-          'Nouvelle demande de mission (réunion de coordination) de Hicham Amraoui.',
-      date: DateTime(2026, 7, 8, 8, 22),
-      type: ManagerNotificationType.nouvelleDemande,
-    ),
-    ManagerNotification(
-      id: 3,
-      message: 'Vous avez validé la demande de mission de Ali Abidi.',
-      date: DateTime(2026, 7, 7, 16, 10),
-      type: ManagerNotificationType.validation,
-      isRead: true,
-    ),
-    ManagerNotification(
-      id: 4,
-      message:
-          "Vous avez refusé la demande de congé de Ali Abidi. Motif : la période demandée coïncide avec une activité nécessitant la mobilisation de toute l'équipe.",
-      date: DateTime(2026, 7, 6, 15, 3),
-      type: ManagerNotificationType.refus,
-      isRead: true,
-    ),
-    ManagerNotification(
-      id: 5,
-      message: 'Vous avez validé la demande de congé de Ali Abidi.',
-      date: DateTime(2026, 7, 3, 12, 41),
-      type: ManagerNotificationType.validation,
-      isRead: true,
-    ),
-  ];
-
+  Future<void> refresh() async {
+    final rows = await Api.list('/validations/demandes');
+    final alerts = await Api.list('/notifications');
+    clear();
+    for (final r in rows) {
+      final a = r['agent'], c = r['conge'], m = r['mission'];
+      if (c != null) {
+        final rep = c['remplacant'];
+        _leaves.add(
+          ManagerLeaveRequest(
+            id: r['id'],
+            agentName: "${a['prenom']} ${a['nom']}",
+            matricule: a['matricule'],
+            grade: '—',
+            service: a['service']?['nom_service'] ?? '—',
+            division: a['division']?['nom_division'] ?? '—',
+            situation: a['situation'] ?? '—',
+            dateDemande: DateTime.parse(r['created_at']).toLocal(),
+            typeConge: c['type_conge'],
+            dateDebut: Api.day(c['date_debut']),
+            dateFin: Api.day(c['date_fin']),
+            soldeDisponible:
+                num.tryParse("${a['solde']?['solde_disponible']}") ?? 0,
+            motif: c['motif'] ?? '',
+            telephone: a['telephone'],
+            adresse: c['adresse_residence'],
+            remplacant: rep == null ? null : "${rep['prenom']} ${rep['nom']}",
+          ),
+        );
+      } else if (m != null) {
+        _missions.add(
+          ManagerMissionRequest(
+            id: r['id'],
+            agentName: "${a['prenom']} ${a['nom']}",
+            matricule: a['matricule'],
+            grade: '—',
+            service: a['service']?['nom_service'] ?? '—',
+            division: a['division']?['nom_division'] ?? '—',
+            situation: a['situation'] ?? '—',
+            dateDemande: DateTime.parse(r['created_at']).toLocal(),
+            objet: m['objet_mission'],
+            trajet: "${m['ville_depart']} → ${m['ville_destination']}",
+            dateAller: Api.day(m['date_aller']),
+            dateRetour: Api.day(m['date_retour']),
+            transport: m['type_transport'] ?? '',
+            observations: m['observations'] ?? '',
+          ),
+        );
+      }
+    }
+    for (final n in alerts) {
+      _notifications.add(
+        ManagerNotification(
+          id: n['id'],
+          message: n['message'],
+          date: DateTime.parse(n['date_envoi']).toLocal(),
+          type: ManagerNotificationType.nouvelleDemande,
+          isRead: n['est_lue'],
+        ),
+      );
+    }
+    notifyListeners();
+  }
   // ---------- Lecture ----------
 
   List<ManagerLeaveRequest> get leaves => List.unmodifiable(_leaves);
@@ -182,43 +93,51 @@ class ManagerService extends ChangeNotifier {
       List.unmodifiable(_notifications);
 
   // Nombres affichés sur la barre du bas.
-  int get pendingLeaves => _leaves
-      .where((l) => l.status == ManagerRequestStatus.enAttente)
-      .length;
-  int get pendingMissions => _missions
-      .where((m) => m.status == ManagerRequestStatus.enAttente)
-      .length;
+  int get pendingLeaves =>
+      _leaves.where((l) => l.status == ManagerRequestStatus.enAttente).length;
+  int get pendingMissions =>
+      _missions.where((m) => m.status == ManagerRequestStatus.enAttente).length;
   int get unreadCount => _notifications.where((n) => !n.isRead).length;
 
   // ---------- Décisions ----------
 
-  void decideLeave(int id, {required bool valider, String? motif}) {
+  Future<void> decideLeave(
+    int id, {
+    required bool valider,
+    String? motif,
+  }) async {
+    await Api.call(
+      "/validations/$id/${valider ? 'accepter' : 'refuser'}",
+      method: 'POST',
+      body: {'commentaire': motif},
+    );
     final i = _leaves.indexWhere((l) => l.id == id);
     if (i == -1) return;
     final leave = _leaves[i];
-    leave.status =
-        valider ? ManagerRequestStatus.validee : ManagerRequestStatus.refusee;
+    leave.status = valider
+        ? ManagerRequestStatus.validee
+        : ManagerRequestStatus.refusee;
     leave.motifRefus = valider ? null : motif;
-    _ajouterNotification(
-      'la demande de congé de ${leave.agentName}',
-      valider,
-      motif,
-    );
     notifyListeners(); // prévient les écrans
   }
 
-  void decideMission(int id, {required bool valider, String? motif}) {
+  Future<void> decideMission(
+    int id, {
+    required bool valider,
+    String? motif,
+  }) async {
+    await Api.call(
+      "/validations/$id/${valider ? 'accepter' : 'refuser'}",
+      method: 'POST',
+      body: {'commentaire': motif},
+    );
     final i = _missions.indexWhere((m) => m.id == id);
     if (i == -1) return;
     final mission = _missions[i];
-    mission.status =
-        valider ? ManagerRequestStatus.validee : ManagerRequestStatus.refusee;
+    mission.status = valider
+        ? ManagerRequestStatus.validee
+        : ManagerRequestStatus.refusee;
     mission.motifRefus = valider ? null : motif;
-    _ajouterNotification(
-      'la demande de mission de ${mission.agentName}',
-      valider,
-      motif,
-    );
     notifyListeners();
   }
 
@@ -229,7 +148,13 @@ class ManagerService extends ChangeNotifier {
   // Le responsable ouvre l'onglet Notifications : toutes les notifications
   // sont vues (la pastille disparaît tout de suite). On garde en mémoire
   // lesquelles étaient nouvelles pour les montrer d'une autre couleur.
-  void openNotifications() {
+  Future<void> openNotifications() async {
+    if (unreadCount == 0) return;
+    try {
+      await Api.call('/notifications/tout-lu', method: 'PUT');
+    } catch (_) {
+      return;
+    }
     _nouvelles
       ..clear()
       ..addAll(_notifications.where((n) => !n.isRead).map((n) => n.id));
@@ -246,36 +171,27 @@ class ManagerService extends ChangeNotifier {
     notifyListeners();
   }
 
-  void markRead(int id) {
+  Future<void> markRead(int id) async {
+    try {
+      await Api.call('/notifications/$id/lue', method: 'PUT');
+    } catch (_) {
+      return;
+    }
     final i = _notifications.indexWhere((n) => n.id == id);
     if (i == -1 || _notifications[i].isRead) return;
     _notifications[i].isRead = true;
     notifyListeners();
   }
 
-  void markAllRead() {
+  Future<void> markAllRead() async {
+    try {
+      await Api.call('/notifications/tout-lu', method: 'PUT');
+    } catch (_) {
+      return;
+    }
     for (final n in _notifications) {
       n.isRead = true;
     }
     notifyListeners();
-  }
-
-  void _ajouterNotification(String demande, bool valider, String? motif) {
-    final message = valider
-        ? 'Vous avez validé $demande.'
-        : 'Vous avez refusé $demande. Motif : $motif';
-    // La plus récente en premier, déjà lue : c'est le responsable qui vient d'agir.
-    _notifications.insert(
-      0,
-      ManagerNotification(
-        id: _prochainId++,
-        message: message,
-        date: DateTime.now(),
-        type: valider
-            ? ManagerNotificationType.validation
-            : ManagerNotificationType.refus,
-        isRead: true,
-      ),
-    );
   }
 }

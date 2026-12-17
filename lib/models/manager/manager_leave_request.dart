@@ -19,7 +19,7 @@ class ManagerLeaveRequest {
   final String? remplacant;
   final String? telephone;
   final String? adresse;
-  final int soldeDisponible; // en jours
+  final num soldeDisponible; // en jours
   final String motif;
   // La décision (modifiables : le service les change puis prévient l'écran)
   ManagerRequestStatus status;
