@@ -3,11 +3,17 @@ import 'package:flutter/material.dart';
 import '../../services/theme_service.dart';
 
 // Barre du haut du responsable : à gauche l'icône du thème clair / sombre,
-// à côté le nom de la page. Même style que les autres barres de l'application.
+// à côté le nom de la page, et à droite l'icône de déconnexion.
+// Même style que les autres barres de l'application.
 class ManagerTopBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
+  final VoidCallback onLogout; // appelée quand on touche l'icône de déconnexion
 
-  const ManagerTopBar({super.key, required this.title});
+  const ManagerTopBar({
+    super.key,
+    required this.title,
+    required this.onLogout,
+  });
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -36,8 +42,17 @@ class ManagerTopBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       title: Text(
         title,
-        style: TextStyle(fontSize: 18, color: colors.onSurface),
+        style: TextStyle(fontSize: 16, color: colors.onSurface),
       ),
+      // À droite : l'icône de déconnexion.
+      actions: [
+        IconButton(
+          tooltip: 'Se déconnecter',
+          icon: Icon(Icons.logout, color: colors.onSurfaceVariant),
+          onPressed: onLogout,
+        ),
+        const SizedBox(width: 4),
+      ],
     );
   }
 }

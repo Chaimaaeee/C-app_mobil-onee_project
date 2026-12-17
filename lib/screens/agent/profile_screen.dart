@@ -1,48 +1,17 @@
+
 import 'package:flutter/material.dart';
 
 import '../../models/agent.dart';
 import '../../services/agent_service.dart';
-import '../../services/auth_service.dart';
+import '../../widgets/logout_action.dart';
 import '../../widgets/agent/info_section.dart';
 import '../../widgets/agent/menu_tile.dart';
 import '../../widgets/agent/profile_header.dart';
 import 'edit_contact_screen.dart';
-import '../log/login_screen.dart';
 
 // Page "Profil" : informations de l'agent, contact, mot de passe, déconnexion.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
-
-  // Demande confirmation avant de déconnecter l'agent.
-  Future<void> _logout(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Se déconnecter ?'),
-        content: const Text(
-            'Vous devrez saisir à nouveau votre e-mail et votre mot de passe.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Se déconnecter'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
-    await AuthService.logout();
-    if (!context.mounted) return;
-    // On revient à la page de connexion et on efface les pages précédentes.
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (route) => false,
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +24,7 @@ class ProfileScreen extends StatelessWidget {
           child: Column(
             children: [
               ProfileHeader(agent: agent),
+
               const SizedBox(height: 16),
 
               InfoSection(
@@ -77,16 +47,17 @@ class ProfileScreen extends StatelessWidget {
                 },
                 onEdit: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const EditContactScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const EditContactScreen(),
+                  ),
                 ),
               ),
 
-           
               MenuTile(
                 icon: Icons.logout,
                 label: 'Se déconnecter',
                 danger: true,
-                onTap: () => _logout(context),
+                onTap: () => confirmAndLogout(context),
               ),
             ],
           ),

@@ -6,8 +6,6 @@ import '../../widgets/admin/role_colors.dart';
 import '../../widgets/admin/user_avatar.dart';
 import '../../widgets/agent/info_section.dart';
 
-// Écran : les informations d'un utilisateur.
-// Il s'ouvre quand on touche une ligne de la liste des utilisateurs.
 class AdminUserDetailScreen extends StatelessWidget {
   final AppUser user;
 
@@ -18,8 +16,6 @@ class AdminUserDetailScreen extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final roleColors = RoleColors.of(context, user);
 
-    // Les comptes de connexion : les chefs et l'administrateur en ont deux.
-    // (Le mot de passe n'est jamais affiché.)
     final comptes = <String, String>{
       if (user.role.hasTwoAccounts)
         user.role.managerAccountTitle: user.emailResponsable ?? '—',

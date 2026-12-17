@@ -1,22 +1,37 @@
+
 import 'user_role.dart';
 
-// Modèle : un compte utilisateur géré par l'administrateur.
 class AppUser {
+  final int? agentId;
+  final int? divisionId;
+  final int? serviceId;
+  final int? responsableId;
+
   final String matricule;
   final String nom;
+  final String prenom;
+
   final UserRole role;
+
   final String service;
   final String division;
   final String responsable;
-  final String situation; // ex : "Titulaire"
-  final int soldeConge; // jours de congé
+
+  final String situation;
+  final int soldeConge;
   final String telephone;
-  final String email; // e-mail du compte personnel
-  final String? emailResponsable; // e-mail du compte responsable / administrateur
+
+  final String email;
+  final String? emailResponsable;
 
   const AppUser({
+    this.agentId,
+    this.divisionId,
+    this.serviceId,
+    this.responsableId,
     required this.matricule,
     required this.nom,
+    this.prenom = '',
     required this.role,
     required this.service,
     required this.division,
@@ -25,19 +40,58 @@ class AppUser {
     required this.soldeConge,
     required this.telephone,
     required this.email,
-    this.emailResponsable, // seulement pour les chefs et l'administrateur
+    this.emailResponsable,
   });
 
-  // Copie de l'utilisateur avec une autre division et/ou un autre service
-  // (utilisé quand on renomme une division ou un service).
-  AppUser copyWith({String? division, String? service}) {
+  bool get isManagerAccountOnly =>
+      role == UserRole.directeur;
+
+  bool get isChef =>
+      role == UserRole.chefDivision ||
+      role == UserRole.chefService;
+
+  String get nomComplet => '$prenom $nom'.trim();
+
+  String get initiales {
+    final mots = nomComplet
+        .trim()
+        .split(' ')
+        .where((m) => m.isNotEmpty)
+        .toList();
+
+    if (mots.isEmpty) return '?';
+
+    if (mots.length == 1) {
+      return mots[0][0].toUpperCase();
+    }
+
+    return (
+      mots[0][0] + mots[1][0]
+    ).toUpperCase();
+  }
+
+  String get roleLabel => role.shortLabel;
+
+  AppUser copyWith({
+    int? divisionId,
+    int? serviceId,
+    int? responsableId,
+    String? division,
+    String? service,
+    String? responsable,
+  }) {
     return AppUser(
+      agentId: agentId,
+      divisionId: divisionId ?? this.divisionId,
+      serviceId: serviceId ?? this.serviceId,
+      responsableId: responsableId ?? this.responsableId,
       matricule: matricule,
       nom: nom,
+      prenom: prenom,
       role: role,
       service: service ?? this.service,
       division: division ?? this.division,
-      responsable: responsable,
+      responsable: responsable ?? this.responsable,
       situation: situation,
       soldeConge: soldeConge,
       telephone: telephone,
@@ -45,19 +99,4 @@ class AppUser {
       emailResponsable: emailResponsable,
     );
   }
-
-  // Initiales : "Adam Sadiki" -> "AS"
-  String get initiales {
-    final mots = nom.trim().split(' ').where((m) => m.isNotEmpty).toList();
-    if (mots.isEmpty) return '?';
-    if (mots.length == 1) return mots[0][0].toUpperCase();
-    return (mots[0][0] + mots[1][0]).toUpperCase();
-  }
-
-  // Vrai pour les deux types de chef.
-  bool get isChef =>
-      role == UserRole.chefDivision || role == UserRole.chefService;
-
-  // Texte court du badge : Agent, Chef div., Chef serv., Admin...
-  String get roleLabel => role.shortLabel;
 }

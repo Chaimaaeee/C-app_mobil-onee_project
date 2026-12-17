@@ -1,9 +1,14 @@
-// Les rôles possibles d'un compte (ceux de ton cahier des charges).
-enum UserRole { agent, chefService, chefDivision, directeur, smc, admin }
 
-// Les textes de chaque rôle.
+enum UserRole {
+  agent,
+  chefService,
+  chefDivision,
+  directeur,
+  smc,
+  admin
+}
+
 extension UserRoleLabels on UserRole {
-  // Texte complet : "Chef de service".
   String get label {
     return switch (this) {
       UserRole.agent => 'Agent',
@@ -15,7 +20,6 @@ extension UserRoleLabels on UserRole {
     };
   }
 
-  // Texte court pour les badges : "Chef serv.".
   String get shortLabel {
     return switch (this) {
       UserRole.agent => 'Agent',
@@ -27,25 +31,26 @@ extension UserRoleLabels on UserRole {
     };
   }
 
-  // Les chefs et l'administrateur ont DEUX comptes :
-  //  - un compte responsable (ou administrateur) pour gérer,
-  //  - un compte personnel pour soumettre leurs propres demandes.
-  // Les autres rôles n'ont que le compte personnel.
   bool get hasTwoAccounts {
     return this == UserRole.chefService ||
         this == UserRole.chefDivision ||
-        this == UserRole.admin;
+        this == UserRole.admin ||
+        this == UserRole.smc;
   }
 
-  // Titre du premier compte : "Compte responsable" ou "Compte administrateur".
+  bool get isManagerAccountOnly {
+    return this == UserRole.directeur;
+  }
+
   String get managerAccountTitle {
-    return this == UserRole.admin ? 'Compte administrateur' : 'Compte responsable';
+    return this == UserRole.admin
+        ? 'Compte administrateur'
+        : 'Compte responsable';
   }
 
-  // Petite phrase qui explique à quoi sert ce compte.
   String get managerAccountHint {
     return this == UserRole.admin
-        ? 'Accès à l\u2019espace administrateur'
-        : 'Accès à l\u2019espace responsable';
+        ? 'Accès à l’espace administrateur'
+        : 'Accès à l’espace responsable';
   }
 }

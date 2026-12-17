@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+
 import '../../models/request_item.dart';
 import '../../utils/format_utils.dart';
 import '../../widgets/agent/app-card.dart';
@@ -8,7 +10,12 @@ import '../../widgets/agent/details_row.dart';
 
 class RequestDetailScreen extends StatelessWidget {
   final RequestItem item;
-  const RequestDetailScreen({super.key, required this.item});
+
+  const RequestDetailScreen({
+    super.key,
+    required this.item,
+  });
+
   String _orDash(String? value) {
     return (value == null || value.trim().isEmpty) ? '—' : value;
   }
@@ -20,27 +27,70 @@ class RequestDetailScreen extends StatelessWidget {
 
     final rows = isLeave
         ? [
-            DetailRow(label: 'Type', value: _orDash(item.type)),
-            DetailRow(label: 'Du', value: formatDate(item.dateDebut)),
-            DetailRow(label: 'Au', value: formatDate(item.dateFin)),
-            DetailRow(label: 'Durée', value: '${item.jours} jour(s)'),
-            DetailRow(label: 'Remplaçant', value: _orDash(item.remplacant)),
-            DetailRow(label: 'Motif', value: _orDash(item.motif)),
+            DetailRow(
+              label: 'Type',
+              value: _orDash(item.type),
+            ),
+            DetailRow(
+              label: 'Du',
+              value: formatDate(item.dateDebut),
+            ),
+            DetailRow(
+              label: 'Au',
+              value: formatDate(item.dateFin),
+            ),
+            DetailRow(
+              label: 'Durée',
+              value: '${item.jours} jour(s)',
+            ),
+            DetailRow(
+              label: 'Remplaçant',
+              value: _orDash(item.remplacant),
+            ),
+            DetailRow(
+              label: 'Motif',
+              value: _orDash(item.motif),
+            ),
           ]
         : [
-            DetailRow(label: 'Lieu', value: _orDash(item.lieu)),
-            DetailRow(label: 'Objet', value: _orDash(item.objet)),
-            DetailRow(label: 'Date aller', value: formatDate(item.dateDebut)),
-            DetailRow(label: 'Date retour', value: formatDate(item.dateFin)),
-            DetailRow(label: 'Transport', value: _orDash(item.transport)),
-            DetailRow(label: 'Affectation', value: _orDash(item.affectation)),
+            DetailRow(
+              label: 'Ville de départ',
+              value: _orDash(item.villeDepart),
+            ),
+            DetailRow(
+              label: 'Ville de destination',
+              value: _orDash(item.villeDestination),
+            ),
+            DetailRow(
+              label: 'Objet',
+              value: _orDash(item.objet),
+            ),
+            DetailRow(
+              label: 'Date aller',
+              value: formatDate(item.dateDebut),
+            ),
+            DetailRow(
+              label: 'Date retour',
+              value: formatDate(item.dateFin),
+            ),
+            DetailRow(
+              label: 'Transport',
+              value: _orDash(item.transport),
+            ),
+            DetailRow(
+              label: 'Affectation',
+              value: _orDash(item.affectation),
+            ),
           ];
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isLeave ? 'Détail du congé' : 'Détail de la mission'),
+        title: Text(
+          isLeave ? 'Détail du congé' : 'Détail de la mission',
+        ),
         scrolledUnderElevation: 0,
       ),
+
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -51,26 +101,43 @@ class RequestDetailScreen extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(item.title,
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                            color: colors.onSurface)),
+                    child: Text(
+                      item.title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: colors.onSurface,
+                      ),
+                    ),
                   ),
                   StatusBadge(status: item.status),
                 ],
               ),
             ),
-            // 2. Les détails
-            AppCard(child: Column(children: rows)),
-            // 3. Le PDF
-            const SizedBox(height: 6),
-            Text('Document',
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: colors.onSurface)),
+
+            const SizedBox(height: 10),
+
+            // 2. Détails de la demande
+            AppCard(
+              child: Column(
+                children: rows,
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // 3. Document PDF
+            Text(
+              'Document',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: colors.onSurface,
+              ),
+            ),
+
             const SizedBox(height: 8),
+
             PdfCard(item: item),
           ],
         ),

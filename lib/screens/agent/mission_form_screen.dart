@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import '../../models/mission_request.dart';
@@ -9,7 +10,6 @@ import '../../widgets/agent/field_decoration.dart';
 
 const _gap = SizedBox(height: 12);
 
-// Formulaire de demande de mission (ordre de mission).
 class MissionFormScreen extends StatefulWidget {
   const MissionFormScreen({super.key});
 
@@ -19,7 +19,9 @@ class MissionFormScreen extends StatefulWidget {
 
 class _MissionFormScreenState extends State<MissionFormScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _trajetController = TextEditingController();
+
+  final _villeDepartController = TextEditingController();
+  final _villeDestinationController = TextEditingController();
   final _objetController = TextEditingController();
   final _descriptionController = TextEditingController();
 
@@ -30,17 +32,23 @@ class _MissionFormScreenState extends State<MissionFormScreen> {
 
   @override
   void dispose() {
-    _trajetController.dispose();
+    _villeDepartController.dispose();
+    _villeDestinationController.dispose();
     _objetController.dispose();
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  String? _required(String? value, String message) {
+    return (value == null || value.trim().isEmpty) ? message : null;
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
     final request = MissionRequest(
-      trajet: _trajetController.text.trim(),
+      villeDepart: _villeDepartController.text.trim(),
+      villeDestination: _villeDestinationController.text.trim(),
       objet: _objetController.text.trim(),
       dateAller: _aller!,
       dateRetour: _retour!,
@@ -48,20 +56,31 @@ class _MissionFormScreenState extends State<MissionFormScreen> {
       description: _descriptionController.text.trim(),
     );
 
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-
     setState(() => _sending = true);
-    await RequestService.submitMission(request);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Demande envoyée (en attente).')),
-    );
-    navigator.pop();
-  }
 
-  // Règle de validation d'un champ texte obligatoire.
-  String? _required(String? value, String message) {
-    return (value == null || value.trim().isEmpty) ? message : null;
+    try {
+      await RequestService.submitMission(request);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Demande envoyée (en attente).'),
+        ),
+      );
+
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur lors de l’envoi : $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _sending = false);
+      }
+    }
   }
 
   @override
@@ -81,13 +100,27 @@ class _MissionFormScreenState extends State<MissionFormScreen> {
               AgentInfoCard(agent: AgentService.agent),
               _gap,
 
+              // Ville de départ
               TextFormField(
-                controller: _trajetController,
+                controller: _villeDepartController,
                 decoration: fieldDecoration(
-                  label: 'Trajet à effectuer *',
-                  hint: 'Ville ou adresse',
+                  label: 'Ville de départ *',
+                  hint: 'Ex : Nador',
                 ),
-                validator: (v) => _required(v, 'Indiquez le trajet'),
+                validator: (v) =>
+                    _required(v, 'Indiquez la ville de départ'),
+              ),
+              _gap,
+
+              // Ville de destination
+              TextFormField(
+                controller: _villeDestinationController,
+                decoration: fieldDecoration(
+                  label: 'Ville de destination *',
+                  hint: 'Ex : Errachidia',
+                ),
+                validator: (v) =>
+                    _required(v, 'Indiquez la ville de destination'),
               ),
               _gap,
 
@@ -97,7 +130,8 @@ class _MissionFormScreenState extends State<MissionFormScreen> {
                   label: 'Objet de la mission *',
                   hint: 'Ex : réunion technique',
                 ),
-                validator: (v) => _required(v, 'Indiquez l\'objet de la mission'),
+                validator: (v) =>
+                    _required(v, 'Indiquez l\'objet de la mission'),
               ),
               _gap,
 
@@ -123,13 +157,18 @@ class _MissionFormScreenState extends State<MissionFormScreen> {
               _gap,
 
               DropdownButtonFormField<String>(
-                decoration:
-                    fieldDecoration(label: 'Moyen de transport *'),
+                decoration: fieldDecoration(
+                  label: 'Moyen de transport *',
+                ),
                 items: [
                   for (final t in transportModes)
-                    DropdownMenuItem(value: t, child: Text(t)),
+                    DropdownMenuItem(
+                      value: t,
+                      child: Text(t),
+                    ),
                 ],
-                onChanged: (value) => setState(() => _transport = value),
+                onChanged: (value) =>
+                    setState(() => _transport = value),
                 validator: (v) =>
                     v == null ? 'Choisissez un moyen de transport' : null,
               ),
@@ -147,8 +186,11 @@ class _MissionFormScreenState extends State<MissionFormScreen> {
 
               FilledButton(
                 onPressed: _sending ? null : _submit,
-                child: Text(_sending ? 'Envoi...' : 'Envoyer la demande'),
+                child: Text(
+                  _sending ? 'Envoi...' : 'Envoyer la demande',
+                ),
               ),
+
               TextButton(
                 onPressed: () => Navigator.pop(context),
                 child: const Text('Annuler'),

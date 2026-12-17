@@ -4,12 +4,12 @@ import '../../services/theme_service.dart';
 
 class AdminTopBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
-  final VoidCallback onBack;
+  final VoidCallback onLogout; // appelée quand on touche l'icône de déconnexion
 
   const AdminTopBar({
     super.key,
     required this.title,
-    required this.onBack,
+    required this.onLogout,
   });
 
   @override
@@ -45,11 +45,12 @@ class AdminTopBar extends StatelessWidget implements PreferredSizeWidget {
           fontWeight: FontWeight.w500,
           color: colors.onSurface),
       ),
+      // À droite : l'icône de déconnexion.
       actions: [
         IconButton(
-          tooltip: "Retour au choix de l'espace",
-          icon: Icon(Icons.swap_horiz, color: colors.onSurfaceVariant),
-          onPressed: onBack,
+          tooltip: 'Se déconnecter',
+          icon: Icon(Icons.logout, color: colors.onSurfaceVariant),
+          onPressed: onLogout,
         ),
         const SizedBox(width: 4),
       ],

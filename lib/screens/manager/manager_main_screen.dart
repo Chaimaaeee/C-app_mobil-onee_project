@@ -1,7 +1,9 @@
+
 import 'package:flutter/material.dart';
 
 import '../../models/manager/manager_page.dart';
 import '../../services/manager_service.dart';
+import '../../widgets/logout_action.dart';
 import '../../widgets/manager/manager_bottom_nav.dart';
 import '../../widgets/manager/manager_top_bar.dart';
 import 'manager_leave_screen.dart';
@@ -20,6 +22,9 @@ class ManagerMainScreen extends StatefulWidget {
 class _ManagerMainScreenState extends State<ManagerMainScreen> {
   int _index = 0; // onglet choisi
 
+  // Position de l'onglet Notifications dans la barre du bas.
+  static const int _notificationsIndex = 2;
+
   // Les pages, dans le même ordre que managerPages.
   static const List<Widget> _pages = [
     ManagerLeavesScreen(),
@@ -37,10 +42,15 @@ class _ManagerMainScreenState extends State<ManagerMainScreen> {
         final service = ManagerService.instance;
 
         return Scaffold(
-          appBar: ManagerTopBar(title: managerPages[_index].title),
+          appBar: ManagerTopBar(
+            title: managerPages[_index].title,
+            onLogout: () => confirmAndLogout(context),
+          ),
+
           // IndexedStack garde chaque page en mémoire : le filtre choisi
           // est conservé quand on change d'onglet.
           body: IndexedStack(index: _index, children: _pages),
+
           bottomNavigationBar: ManagerBottomNav(
             currentIndex: _index,
             counts: [
@@ -48,7 +58,18 @@ class _ManagerMainScreenState extends State<ManagerMainScreen> {
               service.pendingMissions,
               service.unreadCount,
             ],
-            onTap: (i) => setState(() => _index = i),
+            onTap: (i) {
+              if (i == _index) return;
+
+              // Ouvrir l'onglet Notifications : elles sont vues tout de suite.
+              if (i == _notificationsIndex) {
+                service.openNotifications();
+              } else if (_index == _notificationsIndex) {
+                service.leaveNotifications();
+              }
+
+              setState(() => _index = i);
+            },
           ),
         );
       },

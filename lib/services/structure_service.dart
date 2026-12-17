@@ -1,143 +1,290 @@
+
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../models/division.dart';
+import 'auth_service.dart';
 import 'user_service.dart';
 
-// Service : les divisions de l'entreprise et leurs services.
-// Pour l'instant : des données de test en mémoire.
-// Plus tard : ce fichier enverra les changements au serveur.
 class StructureService {
-  // La liste des divisions. Les pages qui l'écoutent se mettent à jour
-  // toutes seules quand elle change.
   static final ValueNotifier<List<Division>> divisions =
-      ValueNotifier<List<Division>>([
-    const Division(
-      nom: 'Division Achats',
-      services: ['Service Achats et Approvisionnement'],
-    ),
-    const Division(
-      nom: 'Division Développement',
-      services: ['Service Études et Topographie'],
-    ),
-    const Division(
-      nom: 'Division Finance',
-      services: ['Service Commercial', 'Service Finance et Comptabilité'],
-    ),
-    const Division(
-      nom: 'Division Industrielle',
-      services: ['Service Maintenance', 'Service Gestion des Stocks'],
-    ),
-    const Division(
-      nom: 'Division Ressources',
-      services: ['Services RH'],
-    ),
-  ]);
+      ValueNotifier<List<Division>>([]);
+
+  static const String _nonApplicable = '—';
+
+  // En-têtes communs aux requêtes protégées.
+  static Map<String, String> get _headers {
+    final token = AuthService.token;
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expirée. Veuillez vous reconnecter.');
+    }
+
+    return {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+  }
+
+  // Convertir la réponse Laravel en JSON.
+  static Map<String, dynamic> _decode(http.Response response) {
+    final data = jsonDecode(response.body);
+
+    if (data is! Map<String, dynamic>) {
+      throw Exception('Réponse invalide du serveur.');
+    }
+
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300) {
+      throw Exception(
+        data['message'] ?? 'Une erreur est survenue.',
+      );
+    }
+
+    return data;
+  }
 
   // ---------- Lecture ----------
 
-  // Les noms des divisions (pour les listes déroulantes).
   static List<String> get divisionNames =>
-      [for (final d in divisions.value) d.nom];
+      divisions.value.map((d) => d.nom).toList();
 
-  // Les services d'UNE division (liste vide si la division est inconnue).
   static List<String> servicesOf(String divisionNom) {
-    for (final d in divisions.value) {
-      if (d.nom == divisionNom) return d.services;
-    }
-    return [];
+    final result = divisions.value.where(
+      (d) => d.nom == divisionNom,
+    );
+
+    if (result.isEmpty) return [];
+
+    return result.first.services.map((s) => s.nom).toList();
   }
 
-  // Le nom de la division qui contient ce service (null si introuvable).
   static String? divisionOfService(String serviceNom) {
     for (final d in divisions.value) {
-      if (d.services.contains(serviceNom)) return d.nom;
+      if (d.services.any((s) => s.nom == serviceNom)) {
+        return d.nom;
+      }
     }
+
     return null;
   }
 
-  // Vrai si une division porte déjà ce nom (majuscules ignorées).
-  // [except] : le nom actuel, quand on modifie (pour ne pas se bloquer soi-même).
-  static bool divisionExists(String nom, {String? except}) {
-    final n = nom.trim().toLowerCase();
-    return divisions.value
-        .any((d) => d.nom.toLowerCase() == n && d.nom != except);
+  static Division? divisionByName(String nom) {
+    for (final d in divisions.value) {
+      if (d.nom == nom) return d;
+    }
+
+    return null;
   }
 
-  // Vrai si un service porte déjà ce nom, dans n'importe quelle division.
+  static ServiceStructure? serviceByName(String nom) {
+    for (final d in divisions.value) {
+      for (final s in d.services) {
+        if (s.nom == nom) return s;
+      }
+    }
+
+    return null;
+  }
+
+  // Charger les divisions et leurs services depuis Laravel.
+  static Future<void> loadDivisions() async {
+    final response = await http.get(
+      Uri.parse('${AuthService.baseUrl}/divisions'),
+      headers: _headers,
+    );
+
+    final data = _decode(response);
+
+    final List<dynamic> result = data['divisions'] ?? [];
+
+    divisions.value = result.map((item) {
+      return Division.fromJson(
+        Map<String, dynamic>.from(item as Map),
+      );
+    }).toList();
+  }
+
+  // Vérifier les doublons de divisions.
+  static bool divisionExists(String nom, {String? except}) {
+    final n = nom.trim().toLowerCase();
+
+    return divisions.value.any(
+      (d) =>
+          d.nom.trim().toLowerCase() == n &&
+          d.nom != except,
+    );
+  }
+
+  // Vérifier les doublons de services.
   static bool serviceExists(String nom, {String? except}) {
     final n = nom.trim().toLowerCase();
+
     return divisions.value.any(
-      (d) => d.services.any((s) => s.toLowerCase() == n && s != except),
+      (d) => d.services.any(
+        (s) =>
+            s.nom.trim().toLowerCase() == n &&
+            s.nom != except,
+      ),
     );
+  }
+
+  // ---------- Vérifications de suppression ----------
+
+  static String? canDeleteDivision(String nom) {
+    final division = divisionByName(nom);
+
+    if (division == null) {
+      return 'Cette division n’existe plus.';
+    }
+
+    if (division.services.isNotEmpty) {
+      return 'Impossible : cette division contient des services.';
+    }
+
+    final nombre = UserService.countInDivision(nom);
+
+    if (nombre > 0) {
+      return nombre == 1
+          ? 'Impossible : 1 utilisateur est rattaché à cette division.'
+          : 'Impossible : $nombre utilisateurs sont rattachés à cette division.';
+    }
+
+    return null;
+  }
+
+  static String? canDeleteService(String nom) {
+    final nombre = UserService.countInService(nom);
+
+    if (nombre > 0) {
+      return nombre == 1
+          ? 'Impossible : 1 utilisateur est rattaché à ce service.'
+          : 'Impossible : $nombre utilisateurs sont rattachés à ce service.';
+    }
+
+    return null;
   }
 
   // ---------- Divisions ----------
 
-  static void addDivision(String nom) {
-    divisions.value = [
-      ...divisions.value,
-      Division(nom: nom.trim(), services: const []),
-    ];
+  static Future<void> addDivision(String nom) async {
+    final response = await http.post(
+      Uri.parse('${AuthService.baseUrl}/divisions'),
+      headers: _headers,
+      body: jsonEncode({
+        'nom_division': nom.trim(),
+      }),
+    );
+
+    _decode(response);
+    await loadDivisions();
   }
 
-  // Renomme la division ; ses utilisateurs sont mis à jour aussi.
-  static void renameDivision(String ancien, String nouveau) {
-    final n = nouveau.trim();
-    divisions.value = [
-      for (final d in divisions.value)
-        d.nom == ancien ? d.copyWith(nom: n) : d,
-    ];
-    UserService.renameDivision(ancien, n);
+  static Future<void> renameDivision(
+    int id,
+    String ancien,
+    String nouveau,
+  ) async {
+    final response = await http.put(
+      Uri.parse('${AuthService.baseUrl}/divisions/$id'),
+      headers: _headers,
+      body: jsonEncode({
+        'nom_division': nouveau.trim(),
+      }),
+    );
+
+    _decode(response);
+
+    UserService.renameDivision(ancien, nouveau.trim());
+
+    await loadDivisions();
   }
 
-  static void deleteDivision(String nom) {
-    divisions.value = [
-      for (final d in divisions.value)
-        if (d.nom != nom) d,
-    ];
+  static Future<void> deleteDivision(
+    int id,
+    String nom,
+  ) async {
+    final response = await http.delete(
+      Uri.parse('${AuthService.baseUrl}/divisions/$id'),
+      headers: _headers,
+    );
+
+    _decode(response);
+    divisions.value = divisions.value
+        .where((d) => d.id != id)
+        .toList();
   }
 
   // ---------- Services ----------
 
-  static void addService(String divisionNom, String serviceNom) {
-    divisions.value = [
-      for (final d in divisions.value)
-        d.nom == divisionNom
-            ? d.copyWith(services: [...d.services, serviceNom.trim()])
-            : d,
-    ];
+  static Future<void> addService(
+    String divisionNom,
+    String serviceNom,
+  ) async {
+    final division = divisionByName(divisionNom);
+
+    if (division == null) {
+      throw Exception('Division introuvable.');
+    }
+
+    final response = await http.post(
+      Uri.parse('${AuthService.baseUrl}/services'),
+      headers: _headers,
+      body: jsonEncode({
+        'nom_service': serviceNom.trim(),
+        'division_id': division.id,
+      }),
+    );
+
+    _decode(response);
+    await loadDivisions();
   }
 
-  // Modifie un service : son nom et/ou sa division.
-  // Ses utilisateurs sont mis à jour aussi.
-  static void updateService(String ancien, String nouveau, String divisionNom) {
-    final n = nouveau.trim();
-    divisions.value = [
-      for (final d in divisions.value)
-        if (d.nom == divisionNom)
-          // Division choisie : on remplace sur place, ou on ajoute à la fin.
-          d.copyWith(
-            services: d.services.contains(ancien)
-                ? [for (final s in d.services) s == ancien ? n : s]
-                : [...d.services, n],
-          )
-        else
-          // Les autres divisions : on retire l'ancien service s'il y était.
-          d.copyWith(services: [
-            for (final s in d.services)
-              if (s != ancien) s,
-          ]),
-    ];
-    UserService.renameService(ancien, n, divisionNom);
+  static Future<void> updateService(
+    int serviceId,
+    String ancien,
+    String nouveau,
+    String divisionNom,
+  ) async {
+    final division = divisionByName(divisionNom);
+
+    if (division == null) {
+      throw Exception('Division introuvable.');
+    }
+
+    final response = await http.put(
+      Uri.parse('${AuthService.baseUrl}/services/$serviceId'),
+      headers: _headers,
+      body: jsonEncode({
+        'nom_service': nouveau.trim(),
+        'division_id': division.id,
+      }),
+    );
+
+    _decode(response);
+
+    UserService.renameService(
+      ancien,
+      nouveau.trim(),
+      divisionNom,
+    );
+
+    await loadDivisions();
   }
 
-  static void deleteService(String nom) {
-    divisions.value = [
-      for (final d in divisions.value)
-        d.copyWith(services: [
-          for (final s in d.services)
-            if (s != nom) s,
-        ]),
-    ];
+  static Future<void> deleteService(
+    int serviceId,
+  ) async {
+    final response = await http.delete(
+      Uri.parse('${AuthService.baseUrl}/services/$serviceId'),
+      headers: _headers,
+    );
+
+    _decode(response);
+
+    await loadDivisions();
   }
 }

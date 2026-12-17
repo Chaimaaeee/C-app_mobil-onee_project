@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import '../../services/manager_service.dart';
 import '../../widgets/manager/manager_notification_tile.dart';
 
-// Page "Notifications" : nouvelles demandes et décisions du responsable.
-// Toucher une notification la marque comme lue.
+// Page "Notifications" : une seule liste, comme sur la version web,
+// avec un trait fin entre les lignes.
+// Les notifications sont marquées comme vues dès l'ouverture de l'onglet
+// (voir ManagerService.openNotifications). Celles qui étaient nouvelles
+// ont une couleur de fond différente tant que tu restes sur la page.
 class ManagerNotificationsScreen extends StatelessWidget {
   const ManagerNotificationsScreen({super.key});
 
@@ -17,6 +20,7 @@ class ManagerNotificationsScreen extends StatelessWidget {
       builder: (context, _) {
         final service = ManagerService.instance;
         final liste = service.notifications;
+        final nouvelles = service.nouvelles;
 
         if (liste.isEmpty) {
           return Center(
@@ -30,22 +34,26 @@ class ManagerNotificationsScreen extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Le bouton n'apparaît que s'il reste des notifications non lues.
-            if (service.unreadCount > 0)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: service.markAllRead,
-                  child: const Text('Tout marquer comme lu'),
-                ),
+            // Un seul bloc arrondi qui contient toutes les lignes.
+            Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: c.outline),
               ),
-            for (final n in liste) ...[
-              ManagerNotificationTile(
-                notification: n,
-                onTap: () => service.markRead(n.id),
+              child: Column(
+                children: [
+                  for (int i = 0; i < liste.length; i++) ...[
+                    if (i > 0) Divider(height: 1, thickness: 1, color: c.outline),
+                    ManagerNotificationTile(
+                      notification: liste[i],
+                      isNew: nouvelles.contains(liste[i].id),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 10),
-            ],
+            ),
           ],
         );
       },

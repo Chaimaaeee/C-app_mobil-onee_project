@@ -1,16 +1,17 @@
+
 import 'package:flutter/material.dart';
+
 import '../../models/conge_request.dart';
 import '../../models/mission_request.dart';
 import '../../models/request_item.dart';
 
-// Service : gère les demandes de l'agent.
-// Pour l'instant tout reste en mémoire (rien n'est enregistré sur un serveur).
+
 class RequestService {
-  // La liste de toutes les demandes (congés et missions mélangés).
-  // ValueNotifier prévient les pages qui l'écoutent dès qu'elle change.
   static final ValueNotifier<List<RequestItem>> requests =
       ValueNotifier<List<RequestItem>>([
-    // ---- Congés (mêmes données que sur le site) ----
+
+    // ---------------- CONGÉS ----------------
+
     RequestItem(
       kind: RequestKind.conge,
       title: 'Congé exceptionnel',
@@ -20,6 +21,7 @@ class RequestService {
       status: RequestStatus.refusee,
       motif: 'Événement familial',
     ),
+
     RequestItem(
       kind: RequestKind.conge,
       title: 'Congé annuel',
@@ -29,6 +31,7 @@ class RequestService {
       status: RequestStatus.validee,
       remplacant: 'Karim Alami',
     ),
+
     RequestItem(
       kind: RequestKind.conge,
       title: 'Congé maladie',
@@ -38,32 +41,39 @@ class RequestService {
       status: RequestStatus.validee,
       motif: 'Certificat médical',
     ),
-    // ---- Missions ----
+
+    // ---------------- MISSIONS ----------------
+
     RequestItem(
       kind: RequestKind.mission,
       title: 'Mission à Errachidia',
-      lieu: 'Errachidia',
+      villeDepart: 'Nador',
+      villeDestination: 'Errachidia',
       objet: 'Mission de représentation',
       dateDebut: DateTime(2026, 7, 7),
       dateFin: DateTime(2026, 7, 8),
-      transport: 'Voiture service',
+      transport: 'Véhicule de service',
       status: RequestStatus.validee,
       affectation: 'Affectée',
     ),
+
     RequestItem(
       kind: RequestKind.mission,
       title: 'Mission à Errachidia',
-      lieu: 'Errachidia',
+      villeDepart: 'Nador',
+      villeDestination: 'Errachidia',
       objet: 'Mission de sensibilisation',
       dateDebut: DateTime(2026, 6, 23),
       dateFin: DateTime(2026, 6, 24),
       transport: 'Véhicule personnel',
       status: RequestStatus.enAttente,
     ),
+
     RequestItem(
       kind: RequestKind.mission,
-      title: 'Mission à Errachidia-Goulmima',
-      lieu: 'Errachidia-Goulmima',
+      title: 'Mission à Goulmima',
+      villeDepart: 'Errachidia',
+      villeDestination: 'Goulmima',
       objet: 'Une réunion',
       dateDebut: DateTime(2026, 6, 2),
       dateFin: DateTime(2026, 6, 3),
@@ -72,39 +82,52 @@ class RequestService {
     ),
   ]);
 
-  // Envoie une demande de congé.
-  // "Future" + "await" = on attend la réponse du serveur (ici simulée).
+  // ---------------- ENVOI D'UN CONGÉ ----------------
+
   static Future<void> submitLeave(CongeRequest request) async {
     await Future.delayed(const Duration(milliseconds: 500));
-    _add(RequestItem(
-      kind: RequestKind.conge,
-      title: 'Congé ${request.type.toLowerCase()}',
-      type: request.type,
-      remplacant: request.remplacant,
-      motif: request.motif,
-      dateDebut: request.dateDebut,
-      dateFin: request.dateFin,
-      status: RequestStatus.enAttente,
-    ));
+
+    _add(
+      RequestItem(
+        kind: RequestKind.conge,
+        title: 'Congé ${request.type.toLowerCase()}',
+        type: request.type,
+        remplacant: request.remplacant,
+        motif: request.motif,
+        dateDebut: request.dateDebut,
+        dateFin: request.dateFin,
+        status: RequestStatus.enAttente,
+      ),
+    );
   }
 
-  // Envoie une demande de mission.
+  // ---------------- ENVOI D'UNE MISSION ----------------
+
   static Future<void> submitMission(MissionRequest request) async {
     await Future.delayed(const Duration(milliseconds: 500));
-    _add(RequestItem(
-      kind: RequestKind.mission,
-      title: 'Mission à ${request.trajet}',
-      lieu: request.trajet,
-      objet: request.objet,
-      transport: request.transport,
-      dateDebut: request.dateAller,
-      dateFin: request.dateRetour,
-      status: RequestStatus.enAttente,
-    ));
+
+    _add(
+      RequestItem(
+        kind: RequestKind.mission,
+        title: 'Mission à ${request.villeDestination}',
+        villeDepart: request.villeDepart,
+        villeDestination: request.villeDestination,
+        objet: request.objet,
+        dateDebut: request.dateAller,
+        dateFin: request.dateRetour,
+        transport: request.transport,
+        status: RequestStatus.enAttente,
+      ),
+    );
   }
 
-  // Ajoute la demande en haut de la liste, avec le statut "En attente".
+  // ---------------- AJOUT D'UNE DEMANDE ----------------
+
+  // Ajoute la nouvelle demande en haut de la liste.
   static void _add(RequestItem item) {
-    requests.value = [item, ...requests.value];
+    requests.value = [
+      item,
+      ...requests.value,
+    ];
   }
 }

@@ -1,337 +1,778 @@
+
 import 'package:flutter/material.dart';
 
 import '../../models/app_user.dart';
 import '../../models/user_role.dart';
-import '../../services/structure_service.dart';
 import '../../services/user_service.dart';
-import '../../widgets/admin/account_form_section.dart';
-import '../../widgets/agent/field_decoration.dart';
+import '../../services/structure_service.dart';
 
-const _gap = SizedBox(height: 14);
-
-// Formulaire : ajouter un utilisateur.
-// - La liste des services dépend de la division choisie.
-// - Les chefs et l'administrateur ont deux comptes
-//   (responsable / administrateur + personnel), les autres un seul.
 class AdminUserFormScreen extends StatefulWidget {
   const AdminUserFormScreen({super.key});
 
   @override
-  State<AdminUserFormScreen> createState() => _AdminUserFormScreenState();
+  State<AdminUserFormScreen> createState() =>
+      _AdminUserFormScreenState();
 }
 
 class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  // Les champs texte.
-  final _matricule = TextEditingController();
-  final _nom = TextEditingController();
-  final _solde = TextEditingController();
-  final _telephone = TextEditingController();
-  final _emailPerso = TextEditingController();
-  final _pwdPerso = TextEditingController();
-  final _emailResp = TextEditingController();
-  final _pwdResp = TextEditingController();
+  final _matriculeController = TextEditingController();
+  final _nomController = TextEditingController();
+  final _prenomController = TextEditingController();
+  final _soldeController = TextEditingController();
+  final _telephoneController = TextEditingController();
 
-  // Les listes déroulantes (null = rien choisi).
+  final _emailPersonnelController = TextEditingController();
+  final _passwordPersonnelController = TextEditingController();
+
+  final _emailGestionController = TextEditingController();
+  final _passwordGestionController = TextEditingController();
+
   UserRole? _role;
-  String? _responsable;
-  String? _situation;
   String? _division;
   String? _service;
+  String? _situation;
+  int? _responsableId;
 
+  List<AppUser> _responsables = [];
+
+  bool _loadingStructure = true;
+  bool _loadingResponsables = false;
   bool _saving = false;
 
-  // Vrai si le rôle choisi a deux comptes.
-  bool get _twoAccounts => _role?.hasTwoAccounts ?? false;
+  String? _errorStructure;
+
+  static const List<String> _situations = [
+    'Célibataire',
+    'Marié(e)',
+    'Divorcé(e)',
+    'Veuf(ve)',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStructure();
+  }
 
   @override
   void dispose() {
-    for (final c in [
-      _matricule, _nom, _solde, _telephone,
-      _emailPerso, _pwdPerso, _emailResp, _pwdResp,
-    ]) {
-      c.dispose();
-    }
+    _matriculeController.dispose();
+    _nomController.dispose();
+    _prenomController.dispose();
+    _soldeController.dispose();
+    _telephoneController.dispose();
+    _emailPersonnelController.dispose();
+    _passwordPersonnelController.dispose();
+    _emailGestionController.dispose();
+    _passwordGestionController.dispose();
     super.dispose();
   }
 
-  // --- Règles de validation ---
+  // Règles d'affichage selon le rôle.
+  bool get _isDirector => _role == UserRole.directeur;
 
-  String? _required(String? v, String message) {
-    return (v == null || v.trim().isEmpty) ? message : null;
-  }
+  bool get _needsDivision =>
+      _role != null && !_isDirector;
 
-  String? _matriculeError(String? v) {
-    if (v == null || v.trim().isEmpty) return 'Saisissez le matricule';
-    if (UserService.matriculeExists(v)) return 'Ce matricule existe déjà';
+  bool get _needsService =>
+      _role == UserRole.agent ||
+      _role == UserRole.chefService ||
+      _role == UserRole.smc ||
+      _role == UserRole.admin;
+
+  bool get _hasPersonalAccount => !_isDirector;
+
+  bool get _hasGestionAccount =>
+      _role == UserRole.chefService ||
+      _role == UserRole.chefDivision ||
+      _role == UserRole.directeur ||
+      _role == UserRole.smc ||
+      _role == UserRole.admin;
+
+ 
+
+  // Retrouver l'identifiant de la division sélectionnée.
+  int? get _divisionId {
+    if (_division == null) return null;
+
+    for (final division in StructureService.divisions.value) {
+      if (division.nom == _division) {
+        return division.id;
+      }
+    }
+
     return null;
   }
 
-  String? _soldeError(String? v) {
-    final n = int.tryParse((v ?? '').trim());
-    return (n == null || n < 0) ? 'Solde invalide' : null;
+  // Retrouver l'identifiant du service sélectionné.
+  int? get _serviceId {
+    if (_service == null) return null;
+
+    for (final division in StructureService.divisions.value) {
+      for (final service in division.services) {
+        if (service.nom == _service &&
+            division.nom == _division) {
+          return service.id;
+        }
+      }
+    }
+
+    return null;
   }
 
-  // [other] : l'e-mail de l'autre compte (ils doivent être différents).
-  String? _emailError(String? v, {String? other}) {
-    final e = (v ?? '').trim().toLowerCase();
-    if (e.isEmpty) return 'Saisissez un e-mail';
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) {
-      return 'E-mail mal formaté';
+  // Services disponibles dans la division sélectionnée.
+  List<String> get _serviceNames {
+    if (_division == null) return [];
+
+    for (final division in StructureService.divisions.value) {
+      if (division.nom == _division) {
+        return division.services.map((s) => s.nom).toList();
+      }
     }
-    if (UserService.emailExists(e)) return 'Cet e-mail existe déjà';
-    if (other != null && e == other.trim().toLowerCase()) {
-      return 'Les deux comptes doivent avoir des e-mails différents';
+
+    return [];
+  }
+
+  List<String> get _divisionNames =>
+      StructureService.divisions.value
+          .map((division) => division.nom)
+          .toList();
+
+  Future<void> _loadStructure() async {
+    try {
+      await StructureService.loadDivisions();
+
+      if (!mounted) return;
+
+      setState(() {
+        _loadingStructure = false;
+        _errorStructure = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _loadingStructure = false;
+        _errorStructure = e.toString();
+      });
+    }
+  }
+
+  // Charger les responsables selon le rôle et la structure.
+  Future<void> _loadResponsables() async {
+    if (_role == null || _isDirector) {
+      setState(() {
+        _responsables = [];
+        _responsableId = null;
+      });
+      return;
+    }
+
+    // Les rôles suivants nécessitent une division et un service.
+    if (_needsService &&
+        (_divisionId == null || _serviceId == null)) {
+      setState(() {
+        _responsables = [];
+        _responsableId = null;
+      });
+      return;
+    }
+
+    // Le chef de service nécessite uniquement une division.
+    if (_role == UserRole.chefService && _divisionId == null) {
+      setState(() {
+        _responsables = [];
+        _responsableId = null;
+      });
+      return;
+    }
+
+    if (_role == UserRole.chefDivision && _divisionId == null) {
+      setState(() {
+        _responsables = [];
+        _responsableId = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _loadingResponsables = true;
+      _responsables = [];
+      _responsableId = null;
+    });
+
+    try {
+      final result = await UserService.fetchResponsables(
+        role: _role!,
+        divisionId: _divisionId,
+        serviceId: _serviceId,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _responsables = result;
+        _loadingResponsables = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _loadingResponsables = false;
+      });
+
+      _showMessage(
+        'Impossible de charger les responsables : $e',
+        isError: true,
+      );
+    }
+  }
+
+  void _onRoleChanged(UserRole? role) {
+    setState(() {
+      _role = role;
+      _division = null;
+      _service = null;
+      _responsableId = null;
+      _responsables = [];
+      _situation ??= _situations.first;
+    });
+
+    _loadResponsables();
+  }
+
+  void _onDivisionChanged(String? value) {
+    setState(() {
+      _division = value;
+      _service = null;
+      _responsableId = null;
+      _responsables = [];
+    });
+
+    _loadResponsables();
+  }
+
+  void _onServiceChanged(String? value) {
+    setState(() {
+      _service = value;
+      _responsableId = null;
+      _responsables = [];
+    });
+
+    _loadResponsables();
+  }
+
+  String? _requiredValidator(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Ce champ est obligatoire.';
     }
     return null;
   }
 
-  // --- Enregistrement ---
+  String? _emailValidator(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Veuillez saisir une adresse e-mail.';
+    }
+
+    final email = value.trim();
+
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+        .hasMatch(email)) {
+      return 'Adresse e-mail invalide.';
+    }
+
+    return null;
+  }
+
+  String? _passwordValidator(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Veuillez saisir un mot de passe.';
+    }
+
+    if (value.length < 8) {
+      return 'Minimum 8 caractères.';
+    }
+
+    return null;
+  }
+
+  String? _soldeValidator(String? value) {
+    if (_isDirector) return null;
+
+    if (value == null || value.trim().isEmpty) {
+      return 'Veuillez saisir le solde annuel.';
+    }
+
+    final solde = int.tryParse(value);
+
+    if (solde == null || solde < 0) {
+      return 'Saisissez un nombre entier positif.';
+    }
+
+    return null;
+  }
 
   Future<void> _save() async {
-    // 1. Vérifier tous les champs.
+    if (_saving) return;
+
+    if (_role == null) {
+      _showMessage('Veuillez choisir un rôle.', isError: true);
+      return;
+    }
+
     if (!_formKey.currentState!.validate()) return;
 
-    final navigator = Navigator.of(context);
+    if (_needsDivision && _divisionId == null) {
+      _showMessage('Veuillez choisir une division.', isError: true);
+      return;
+    }
 
-    // 2. Construire l'utilisateur avec ce qui est rempli.
-    final user = AppUser(
-      matricule: _matricule.text.trim(),
-      nom: _nom.text.trim(),
-      role: _role!,
-      service: _service!,
-      division: _division!,
-      responsable: _responsable!,
-      situation: _situation!,
-      soldeConge: int.parse(_solde.text.trim()),
-      telephone: _telephone.text.trim(),
-      email: _emailPerso.text.trim(),
-      emailResponsable: _twoAccounts ? _emailResp.text.trim() : null,
-    );
+    if (_needsService && _serviceId == null) {
+      _showMessage('Veuillez choisir un service.', isError: true);
+      return;
+    }
 
-    // 3. Envoyer, puis revenir à la liste (true = un utilisateur a été ajouté).
-    setState(() => _saving = true);
-    await UserService.add(
-      user,
-      passwordPersonnel: _pwdPerso.text,
-      passwordResponsable: _twoAccounts ? _pwdResp.text : null,
+    if (!_isDirector && _responsableId == null) {
+      _showMessage(
+        'Veuillez choisir un responsable hiérarchique.',
+        isError: true,
+      );
+      return;
+    }
+
+    final selectedResponsible = _responsables
+        .where((item) => item.agentId == _responsableId)
+        .firstOrNull;
+
+    if (!_isDirector && selectedResponsible == null) {
+      _showMessage(
+        'Le responsable sélectionné est introuvable.',
+        isError: true,
+      );
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+    });
+
+    try {
+      final user = UserService.createUser(
+        matricule: _matriculeController.text.trim(),
+        nom: _nomController.text.trim(),
+        prenom: _prenomController.text.trim(),
+        role: _role!,
+        division: _division,
+        service: _service,
+        responsable: selectedResponsible?.nomComplet ?? '—',
+        situation: _situation ?? '—',
+        soldeConge: _isDirector
+            ? 0
+            : int.parse(_soldeController.text.trim()),
+        telephone: _telephoneController.text.trim(),
+        emailPersonnel: _hasPersonalAccount
+            ? _emailPersonnelController.text.trim()
+            : '',
+        emailResponsable: _hasGestionAccount
+            ? _emailGestionController.text.trim()
+            : '',
+        divisionId: _divisionId,
+        serviceId: _serviceId,
+        responsableId: _responsableId,
+      );
+
+      await UserService.add(
+        user,
+        passwordPersonnel: _hasPersonalAccount
+            ? _passwordPersonnelController.text
+            : '',
+        passwordResponsable: _hasGestionAccount
+            ? _passwordGestionController.text
+            : null,
+      );
+
+      if (!mounted) return;
+
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+
+      _showMessage(
+        'Erreur lors de la création : $e',
+        isError: true,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+        });
+      }
+    }
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor:
+            isError ? Theme.of(context).colorScheme.error : null,
+      ),
     );
-    navigator.pop(true);
+  }
+
+  Widget _buildTextField({
+    required String label,
+    required TextEditingController controller,
+    String? hint,
+    String? Function(String?)? validator,
+    TextInputType keyboardType = TextInputType.text,
+    bool obscureText = false,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      obscureText: obscureText,
+      validator: validator,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        border: const OutlineInputBorder(),
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(String title, IconData icon) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12, top: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 8),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccountSection({
+    required String title,
+    required IconData icon,
+    required TextEditingController emailController,
+    required TextEditingController passwordController,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle(title, icon),
+        _buildTextField(
+          label: 'Adresse e-mail',
+          controller: emailController,
+          keyboardType: TextInputType.emailAddress,
+          validator: _emailValidator,
+        ),
+        const SizedBox(height: 12),
+        _buildTextField(
+          label: 'Mot de passe',
+          controller: passwordController,
+          obscureText: true,
+          validator: _passwordValidator,
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final services =
-        _division == null ? <String>[] : StructureService.servicesOf(_division!);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Ajouter un utilisateur'),
-        scrolledUnderElevation: 0,
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          children: [
-            // ---------- Identité ----------
-            const _SectionTitle('Identité'),
-            TextFormField(
-              controller: _matricule,
-              decoration:
-                  fieldDecoration(label: 'Matricule *', hint: 'Ex : 12345'),
-              validator: _matriculeError,
-            ),
-            _gap,
-            TextFormField(
-              controller: _nom,
-              decoration: fieldDecoration(
-                  label: 'Nom complet *', hint: 'Ex : Ahmed Benali'),
-              validator: (v) => _required(v, 'Saisissez le nom complet'),
-            ),
+    if (_loadingStructure) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Ajouter un utilisateur')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
 
-            // ---------- Poste ----------
-            const _SectionTitle('Poste'),
-            DropdownButtonFormField<UserRole>(
-              isExpanded: true,
-              decoration: fieldDecoration(label: 'Rôle *'),
-              hint: const Text('-- Sélectionnez --'),
-              items: [
-                for (final r in UserRole.values)
-                  DropdownMenuItem(value: r, child: Text(r.label)),
-              ],
-              // Changer le rôle affiche ou cache le compte responsable.
-              onChanged: (v) => setState(() => _role = v),
-              validator: (v) => v == null ? 'Choisissez un rôle' : null,
-            ),
-            _gap,
-            DropdownButtonFormField<String>(
-              isExpanded: true,
-              decoration: fieldDecoration(label: 'Responsable *'),
-              hint: const Text('-- Sélectionnez --'),
-              items: [
-                for (final nom in UserService.responsables())
-                  DropdownMenuItem(value: nom, child: Text(nom)),
-              ],
-              onChanged: (v) => _responsable = v,
-              validator: (v) => v == null ? 'Choisissez un responsable' : null,
-            ),
-            _gap,
-            DropdownButtonFormField<String>(
-              isExpanded: true,
-              decoration: fieldDecoration(label: 'Situation administrative *'),
-              hint: const Text('-- Sélectionnez --'),
-              items: const [
-                DropdownMenuItem(value: 'Titulaire', child: Text('Titulaire')),
-                DropdownMenuItem(
-                    value: 'Contractuel', child: Text('Contractuel')),
-              ],
-              onChanged: (v) => _situation = v,
-              validator: (v) => v == null ? 'Choisissez la situation' : null,
-            ),
-            _gap,
-            TextFormField(
-              controller: _solde,
-              keyboardType: TextInputType.number,
-              decoration:
-                  fieldDecoration(label: 'Solde congé (jours) *', hint: 'Ex : 22'),
-              validator: _soldeError,
-            ),
-            _gap,
-            // Division : quand elle change, le service est remis à zéro.
-            DropdownButtonFormField<String>(
-              isExpanded: true,
-              decoration: fieldDecoration(label: 'Division *'),
-              hint: const Text('-- Sélectionnez --'),
-              items: [
-                for (final nom in StructureService.divisionNames)
-                  DropdownMenuItem(value: nom, child: Text(nom)),
-              ],
-              onChanged: (v) => setState(() {
-                _division = v;
-                _service = null;
-              }),
-              validator: (v) => v == null ? 'Choisissez une division' : null,
-            ),
-            _gap,
-            // Service : seulement les services de la division choisie.
-            // La "key" recrée la liste quand la division change.
-            DropdownButtonFormField<String>(
-              key: ValueKey(_division),
-              isExpanded: true,
-              decoration: fieldDecoration(label: 'Service *'),
-              hint: const Text('-- Sélectionnez --'),
-              disabledHint: const Text('Sélectionnez d\u2019abord une division'),
-              items: [
-                for (final s in services)
-                  DropdownMenuItem(value: s, child: Text(s)),
-              ],
-              onChanged: _division == null ? null : (v) => _service = v,
-              validator: (v) => v == null ? 'Choisissez un service' : null,
-            ),
-            if (_division != null && services.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6, left: 4),
-                child: Text(
-                  'Cette division n\u2019a pas encore de services.',
-                  style: TextStyle(fontSize: 12, color: colors.error),
-                ),
-              ),
-
-            // ---------- Contact ----------
-            const _SectionTitle('Contact'),
-            TextFormField(
-              controller: _telephone,
-              keyboardType: TextInputType.phone,
-              decoration: fieldDecoration(
-                  label: 'Téléphone *', hint: '06 00 00 00 00'),
-              validator: (v) => _required(v, 'Saisissez le téléphone'),
-            ),
-
-            // ---------- Comptes ----------
-            const _SectionTitle('Comptes de connexion'),
-            // Compte responsable / administrateur : seulement pour les chefs
-            // et l'administrateur.
-            if (_twoAccounts && _role != null)
-              AccountFormSection(
-                title: _role!.managerAccountTitle,
-                hint: _role!.managerAccountHint,
-                emailController: _emailResp,
-                passwordController: _pwdResp,
-                emailValidator: (v) =>
-                    _emailError(v, other: _emailPerso.text),
-              ),
-            // Compte personnel : pour tout le monde.
-            AccountFormSection(
-              title: 'Compte personnel',
-              hint: 'Accès à l\u2019espace de soumission des demandes',
-              emailController: _emailPerso,
-              passwordController: _pwdPerso,
-              emailValidator: (v) => _emailError(v),
-            ),
-          ],
-        ),
-      ),
-      // Les boutons restent visibles en bas.
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          border: Border(top: BorderSide(color: colors.outline)),
-        ),
-        child: SafeArea(
-          top: false,
+    if (_errorStructure != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Ajouter un utilisateur')),
+        body: Center(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            child: Row(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46)),
-                    onPressed: _saving ? null : () => Navigator.pop(context),
-                    child: const Text('Annuler'),
-                  ),
+                const Icon(Icons.cloud_off, size: 48),
+                const SizedBox(height: 12),
+                const Text(
+                  'Impossible de charger les divisions et services.',
+                  textAlign: TextAlign.center,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46)),
-                    onPressed: _saving ? null : _save,
-                    child: Text(_saving ? 'Enregistrement...' : 'Enregistrer'),
-                  ),
+                const SizedBox(height: 8),
+                Text(
+                  _errorStructure!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: colors.error),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _loadingStructure = true;
+                      _errorStructure = null;
+                    });
+                    _loadStructure();
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Réessayer'),
                 ),
               ],
             ),
           ),
         ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Ajouter un utilisateur'),
       ),
-    );
-  }
-}
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _buildSectionTitle(
+              'Informations personnelles',
+              Icons.person_outline,
+            ),
 
-// Titre d'une section du formulaire (privé : utilisé seulement ici).
-class _SectionTitle extends StatelessWidget {
-  final String text;
+            _buildTextField(
+              label: 'Matricule',
+              controller: _matriculeController,
+              validator: _requiredValidator,
+            ),
 
-  const _SectionTitle(this.text);
+            const SizedBox(height: 12),
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+            _buildTextField(
+              label: 'Nom',
+              controller: _nomController,
+              validator: _requiredValidator,
+            ),
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 22, bottom: 12),
-      child: Text(
-        text.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.8,
-          color: colors.onSurfaceVariant,
+            const SizedBox(height: 12),
+
+            _buildTextField(
+              label: 'Prénom',
+              controller: _prenomController,
+              validator: _requiredValidator,
+            ),
+
+            const SizedBox(height: 12),
+
+            _buildTextField(
+              label: 'Téléphone',
+              controller: _telephoneController,
+              keyboardType: TextInputType.phone,
+            ),
+
+            const SizedBox(height: 20),
+
+            _buildSectionTitle(
+              'Affectation et rôle',
+              Icons.account_tree_outlined,
+            ),
+
+            DropdownButtonFormField<UserRole>(
+              value: _role,
+              decoration: const InputDecoration(
+                labelText: 'Rôle',
+                border: OutlineInputBorder(),
+              ),
+              items: UserRole.values.map((role) {
+                return DropdownMenuItem<UserRole>(
+                  value: role,
+                  child: Text(role.label),
+                );
+              }).toList(),
+              validator: (value) =>
+                  value == null ? 'Veuillez choisir un rôle.' : null,
+              onChanged: _onRoleChanged,
+            ),
+
+            if (_needsDivision) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _division,
+                decoration: const InputDecoration(
+                  labelText: 'Division',
+                  border: OutlineInputBorder(),
+                ),
+                items: _divisionNames.map((name) {
+                  return DropdownMenuItem(
+                    value: name,
+                    child: Text(name),
+                  );
+                }).toList(),
+                validator: (value) =>
+                    value == null ? 'Choisissez une division.' : null,
+                onChanged: _onDivisionChanged,
+              ),
+            ],
+
+            if (_needsService) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _service,
+                decoration: const InputDecoration(
+                  labelText: 'Service',
+                  border: OutlineInputBorder(),
+                ),
+                items: _serviceNames.map((name) {
+                  return DropdownMenuItem(
+                    value: name,
+                    child: Text(name),
+                  );
+                }).toList(),
+                validator: (value) =>
+                    value == null ? 'Choisissez un service.' : null,
+                onChanged: _division == null
+                    ? null
+                    : _onServiceChanged,
+              ),
+            ],
+
+            if (_role != null && !_isDirector) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _situation,
+                decoration: const InputDecoration(
+                  labelText: 'Situation familiale',
+                  border: OutlineInputBorder(),
+                ),
+                items: _situations.map((situation) {
+                  return DropdownMenuItem(
+                    value: situation,
+                    child: Text(situation),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _situation = value;
+                  });
+                },
+              ),
+            ],
+
+            if (_role != null && !_isDirector) ...[
+              const SizedBox(height: 12),
+              _buildTextField(
+                label: 'Solde annuel de congé',
+                controller: _soldeController,
+                keyboardType: TextInputType.number,
+                validator: _soldeValidator,
+              ),
+            ],
+
+            if (_role != null && !_isDirector) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int>(
+                value: _responsableId,
+                decoration: InputDecoration(
+                  labelText: 'Responsable hiérarchique',
+                  border: const OutlineInputBorder(),
+                  helperText: _loadingResponsables
+                      ? 'Chargement des responsables...'
+                      : null,
+                ),
+                items: _responsables.map((responsable) {
+                  return DropdownMenuItem<int>(
+                    value: responsable.agentId,
+                    child: Text(responsable.nomComplet),
+                  );
+                }).toList(),
+                onChanged: _loadingResponsables ||
+                        _responsables.isEmpty
+                    ? null
+                    : (value) {
+                        setState(() {
+                          _responsableId = value;
+                        });
+                      },
+                validator: (value) {
+                  if (_isDirector) return null;
+                  if (value == null) {
+                    return 'Veuillez choisir un responsable.';
+                  }
+                  return null;
+                },
+              ),
+              if (!_loadingResponsables &&
+                  _responsables.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Aucun responsable disponible pour cette affectation.',
+                    style: TextStyle(
+                      color: colors.error,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+            ],
+
+            if (_hasPersonalAccount) ...[
+              const SizedBox(height: 24),
+              _buildAccountSection(
+                title: 'Compte personnel',
+                icon: Icons.person,
+                emailController: _emailPersonnelController,
+                passwordController: _passwordPersonnelController,
+              ),
+            ],
+
+            if (_hasGestionAccount) ...[
+              const SizedBox(height: 24),
+              _buildAccountSection(
+                title: _role == UserRole.directeur
+                    ? 'Compte de gestion'
+                    : 'Compte responsable / gestion',
+                icon: Icons.admin_panel_settings_outlined,
+                emailController: _emailGestionController,
+                passwordController: _passwordGestionController,
+              ),
+            ],
+
+            const SizedBox(height: 28),
+
+            FilledButton.icon(
+              onPressed: _saving ? null : _save,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(Icons.save),
+              label: Text(
+                _saving ? 'Enregistrement...' : 'Enregistrer',
+              ),
+            ),
+
+            const SizedBox(height: 20),
+          ],
         ),
       ),
     );

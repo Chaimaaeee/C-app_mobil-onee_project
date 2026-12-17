@@ -13,7 +13,8 @@ class RequestItem {
   final String? type; 
   final String? remplacant;
   final String? motif;
-
+  final String? villeDepart;
+  final String? villeDestination;
   final String? lieu;
   final String? objet;
   final String? transport;
@@ -28,6 +29,8 @@ class RequestItem {
     this.type,
     this.remplacant,
     this.motif,
+    this.villeDepart,
+    this.villeDestination,
     this.lieu,
     this.objet,
     this.transport,

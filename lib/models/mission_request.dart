@@ -7,7 +7,8 @@ const List<String> transportModes = [
 
 
 class MissionRequest {
-  final String trajet;
+  final String villeDepart;
+  final String villeDestination;
   final String objet;
   final DateTime dateAller;
   final DateTime dateRetour;
@@ -15,7 +16,8 @@ class MissionRequest {
   final String description; 
 
   const MissionRequest({
-    required this.trajet,
+    required this.villeDepart,
+    required this.villeDestination,
     required this.objet,
     required this.dateAller,
     required this.dateRetour,

@@ -2,7 +2,7 @@ import 'app_user.dart';
 import 'user_role.dart';
 
 // Les filtres de la liste des utilisateurs.
-enum UserFilter { tous, agents, chefs, admins }
+enum UserFilter { tous, agents, chefs, admins,smc }
 
 extension UserFilterX on UserFilter {
   // Le texte de la pastille.
@@ -12,6 +12,7 @@ extension UserFilterX on UserFilter {
       UserFilter.agents => 'Agents',
       UserFilter.chefs => 'Chefs',
       UserFilter.admins => 'Admin',
+      UserFilter.smc =>'CmC'
     };
   }
 
@@ -22,6 +23,7 @@ extension UserFilterX on UserFilter {
       UserFilter.agents => user.role == UserRole.agent,
       UserFilter.chefs => user.isChef,
       UserFilter.admins => user.role == UserRole.admin,
+      UserFilter.smc => user.role == UserRole.smc,
     };
   }
 }

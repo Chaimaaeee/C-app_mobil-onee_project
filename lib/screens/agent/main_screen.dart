@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import '../../models/app_page.dart';
@@ -9,7 +10,6 @@ import 'profile_screen.dart';
 import 'request_screen.dart';
 import 'track_screen.dart';
 
-
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
 
@@ -18,8 +18,8 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int _currentIndex = 0; 
-  bool _showNotifications = false; 
+  int _currentIndex = 0;
+  bool _showNotifications = false;
 
   final List<Widget> _pages = const [
     HomeScreen(),
@@ -37,7 +37,8 @@ class _MainScreenState extends State<MainScreen> {
     return Scaffold(
       appBar: AppTopBar(
         title: title,
-        onNotificationsTap: () => setState(() => _showNotifications = true),
+        onNotificationsTap: () =>
+            setState(() => _showNotifications = true),
       ),
       body: _showNotifications
           ? const NotificationsScreen()

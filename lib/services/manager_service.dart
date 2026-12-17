@@ -15,6 +15,11 @@ class ManagerService extends ChangeNotifier {
 
   int _prochainId = 100; // pour les nouvelles notifications
 
+  // Les notifications "nouvelles" pendant la visite de la page Notifications :
+  // elles sont déjà marquées comme lues, mais restent mises en évidence
+  // tant que le responsable reste sur cet onglet.
+  final Set<int> _nouvelles = {};
+
   final List<ManagerLeaveRequest> _leaves = [
     ManagerLeaveRequest(
       id: 1,
@@ -218,6 +223,28 @@ class ManagerService extends ChangeNotifier {
   }
 
   // ---------- Notifications ----------
+
+  Set<int> get nouvelles => Set.unmodifiable(_nouvelles);
+
+  // Le responsable ouvre l'onglet Notifications : toutes les notifications
+  // sont vues (la pastille disparaît tout de suite). On garde en mémoire
+  // lesquelles étaient nouvelles pour les montrer d'une autre couleur.
+  void openNotifications() {
+    _nouvelles
+      ..clear()
+      ..addAll(_notifications.where((n) => !n.isRead).map((n) => n.id));
+    for (final n in _notifications) {
+      n.isRead = true;
+    }
+    notifyListeners();
+  }
+
+  // Le responsable quitte l'onglet : la prochaine fois, plus rien n'est "nouveau".
+  void leaveNotifications() {
+    if (_nouvelles.isEmpty) return;
+    _nouvelles.clear();
+    notifyListeners();
+  }
 
   void markRead(int id) {
     final i = _notifications.indexWhere((n) => n.id == id);

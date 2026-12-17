@@ -1,6 +1,8 @@
+
 import 'package:flutter/material.dart';
 
 import '../../models/admin_page.dart';
+import '../../widgets/logout_action.dart';
 import '../../widgets/admin/admin_bottom_nav.dart';
 import '../../widgets/admin/admin_top_bar.dart';
 import 'admin_requests_screen.dart';
@@ -31,10 +33,11 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     return Scaffold(
       appBar: AdminTopBar(
         title: adminPages[_currentIndex].title,
-        // Retour à la page de choix (cet écran a été ouvert par-dessus).
-        onBack: () => Navigator.pop(context),
+        onLogout: () => confirmAndLogout(context),
       ),
+
       body: _pages[_currentIndex],
+
       bottomNavigationBar: AdminBottomNav(
         selectedIndex: _currentIndex,
         onSelected: (index) => setState(() => _currentIndex = index),

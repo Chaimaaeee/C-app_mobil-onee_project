@@ -1,18 +1,16 @@
+
 import 'package:flutter/material.dart';
 
 import '../../models/division.dart';
 
-// Widget : la carte d'une division.
-//  - l'en-tête : nom, nombre de services, modifier, supprimer, flèche
-//  - quand elle est ouverte : la liste de ses services (modifier / supprimer)
 class DivisionCard extends StatelessWidget {
   final Division division;
-  final bool expanded; // true = ouverte
+  final bool expanded;
   final VoidCallback onToggle;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
-  final ValueChanged<String> onEditService;
-  final ValueChanged<String> onDeleteService;
+  final ValueChanged<ServiceStructure> onEditService;
+  final ValueChanged<ServiceStructure> onDeleteService;
 
   const DivisionCard({
     super.key,
@@ -29,13 +27,14 @@ class DivisionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final count = division.services.length;
+
     final subtitle = count == 0
         ? 'Aucun service'
         : '$count service${count > 1 ? 's' : ''}';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      clipBehavior: Clip.antiAlias, // garde l'effet de clic dans les coins
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(14),
@@ -43,7 +42,6 @@ class DivisionCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // ---------- En-tête ----------
           InkWell(
             onTap: onToggle,
             child: Padding(
@@ -86,7 +84,9 @@ class DivisionCard extends StatelessWidget {
                     onTap: onDelete,
                   ),
                   Icon(
-                    expanded ? Icons.expand_less : Icons.expand_more,
+                    expanded
+                        ? Icons.expand_less
+                        : Icons.expand_more,
                     color: colors.onSurfaceVariant,
                   ),
                   const SizedBox(width: 4),
@@ -95,23 +95,29 @@ class DivisionCard extends StatelessWidget {
             ),
           ),
 
-          // ---------- Les services (quand la carte est ouverte) ----------
           if (expanded && count == 0)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
               decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: colors.outline)),
+                border: Border(
+                  top: BorderSide(color: colors.outline),
+                ),
               ),
               child: Text(
                 'Aucun service dans cette division.',
-                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ),
+
           if (expanded)
             for (final service in division.services)
               _ServiceRow(
-                nom: service,
+                key: ValueKey(service.id),
+                nom: service.nom,
                 onEdit: () => onEditService(service),
                 onDelete: () => onDeleteService(service),
               ),
@@ -121,13 +127,13 @@ class DivisionCard extends StatelessWidget {
   }
 }
 
-// Une ligne de service (privée : utilisée seulement dans ce fichier).
 class _ServiceRow extends StatelessWidget {
   final String nom;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const _ServiceRow({
+    super.key,
     required this.nom,
     required this.onEdit,
     required this.onDelete,
@@ -140,14 +146,19 @@ class _ServiceRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 2, 8, 2),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: colors.outline)),
+        border: Border(
+          top: BorderSide(color: colors.outline),
+        ),
       ),
       child: Row(
         children: [
           Expanded(
             child: Text(
               nom,
-              style: TextStyle(fontSize: 13, color: colors.onSurface),
+              style: TextStyle(
+                fontSize: 13,
+                color: colors.onSurface,
+              ),
             ),
           ),
           _ActionIcon(
@@ -168,7 +179,6 @@ class _ServiceRow extends StatelessWidget {
   }
 }
 
-// Un petit bouton-icône (crayon ou poubelle).
 class _ActionIcon extends StatelessWidget {
   final IconData icon;
   final String tooltip;
