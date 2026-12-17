@@ -1,3 +1,4 @@
+import '../../services/auth_service.dart';
 
 import 'package:flutter/material.dart';
 
@@ -57,25 +58,78 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     }
   }
 
-  // Ouvrir le formulaire d'ajout.
-  Future<void> _openForm() async {
+  final _deleting = <int>{};
+  bool _canManage(AppUser user) =>
+      user.agentId != null &&
+      user.agentId != AuthService.currentUser?.agentId &&
+      !_deleting.contains(user.agentId);
+
+  Future<void> _delete(AppUser user) async {
+    final id = user.agentId!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Supprimer cet utilisateur ?'),
+        content: Text(
+          'La fiche de ${user.nomComplet} (matricule ${user.matricule}) et ses comptes seront supprimés définitivement.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialog).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !_canManage(user)) return;
+    setState(() => _deleting.add(id));
+    try {
+      await UserService.deleteUser(id);
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Utilisateur supprimé.')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _deleting.remove(id));
+      }
+    }
+  }
+
+  Future<void> _openForm([AppUser? user]) async {
     final result = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const AdminUserFormScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => AdminUserFormScreen(user: user)),
     );
 
     if (!mounted) return;
 
     if (result == true) {
-      await _loadUsers();
+      if (user == null) await _loadUsers();
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Utilisateur ajouté avec succès.'),
+        SnackBar(
+          content: Text(
+            user == null
+                ? 'Utilisateur ajouté avec succès.'
+                : 'Utilisateur modifié avec succès.',
+          ),
         ),
       );
     }
@@ -85,9 +139,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   Future<void> _openDetail(AppUser user) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => AdminUserDetailScreen(user: user),
-      ),
+      MaterialPageRoute(builder: (_) => AdminUserDetailScreen(user: user)),
     );
 
     if (!mounted) return;
@@ -113,10 +165,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         child: ValueListenableBuilder<List<AppUser>>(
           valueListenable: UserService.users,
           builder: (context, all, _) {
-            final list = UserService.filtered(
-              query: _query,
-              filter: _filter,
-            );
+            final list = UserService.filtered(query: _query, filter: _filter);
 
             // Chargement initial.
             if (_loading && all.isEmpty) {
@@ -126,9 +175,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   SizedBox(height: 220),
                   Center(child: CircularProgressIndicator()),
                   SizedBox(height: 16),
-                  Center(
-                    child: Text('Chargement des utilisateurs...'),
-                  ),
+                  Center(child: Text('Chargement des utilisateurs...')),
                 ],
               );
             }
@@ -140,11 +187,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 padding: const EdgeInsets.all(24),
                 children: [
                   const SizedBox(height: 100),
-                  Icon(
-                    Icons.cloud_off,
-                    size: 50,
-                    color: colors.error,
-                  ),
+                  Icon(Icons.cloud_off, size: 50, color: colors.error),
                   const SizedBox(height: 16),
                   const Center(
                     child: Text(
@@ -192,10 +235,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   const SizedBox(height: 8),
                   Text(
                     'Actualisation impossible : $_error',
-                    style: TextStyle(
-                      color: colors.error,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: colors.error, fontSize: 12),
                   ),
                 ],
 
@@ -236,9 +276,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         all.isEmpty
                             ? 'Aucun utilisateur enregistré'
                             : 'Aucun utilisateur trouvé',
-                        style: TextStyle(
-                          color: colors.onSurfaceVariant,
-                        ),
+                        style: TextStyle(color: colors.onSurfaceVariant),
                       ),
                     ),
                   )
@@ -247,6 +285,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     UserTile(
                       user: user,
                       onTap: () => _openDetail(user),
+                      onEdit: _canManage(user) ? () => _openForm(user) : null,
+                      onDelete: _canManage(user) ? () => _delete(user) : null,
                     ),
               ],
             );

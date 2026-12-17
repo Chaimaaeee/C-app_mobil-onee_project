@@ -429,6 +429,7 @@ class UserService {
   // --------------------------------------------------
 
   static AppUser createUser({
+    int? agentId,
     required String matricule,
     required String nom,
     String prenom = '',
@@ -450,7 +451,7 @@ class UserService {
     final hasManagerAccount = role.hasTwoAccounts || isDirector;
 
     return AppUser(
-      agentId: null,
+      agentId: agentId,
       divisionId: isDirector ? null : divisionId,
       serviceId: isDirector || role == UserRole.chefDivision ? null : serviceId,
       responsableId: isDirector ? null : responsableId,
