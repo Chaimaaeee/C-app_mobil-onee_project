@@ -41,10 +41,19 @@ class _EditContactScreenState extends State<EditContactScreen> {
     final navigator = Navigator.of(context);
 
     setState(() => _saving = true);
-    await AgentService.updateContact(
-      telephone: _telephoneController.text.trim(),
-      adresse: _adresseController.text.trim(),
-    );
+    try {
+      await AgentService.updateContact(
+        telephone: _telephoneController.text.trim(),
+        adresse: _adresseController.text.trim(),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+      return;
+    }
+    if (!mounted) return;
     messenger.showSnackBar(
       const SnackBar(content: Text('Informations mises à jour.')),
     );

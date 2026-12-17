@@ -45,7 +45,8 @@ class _SmcFleetScreenState extends State<SmcFleetScreen> {
       confirmLabel: 'Supprimer',
     );
     if (!ok) return;
-    final erreur = VehicleService.instance.deleteVehicle(v);
+    final erreur = await VehicleService.instance.deleteVehicle(v);
+    if (!mounted) return;
     _message(erreur ?? 'Véhicule supprimé.');
   }
 
@@ -119,7 +120,8 @@ class _SmcFleetScreenState extends State<SmcFleetScreen> {
                           // Espace en bas pour que le bouton ne cache pas la liste.
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
                           itemCount: n,
-                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 10),
                           itemBuilder: (context, i) => VehicleTile(
                             vehicle: vehicles[i],
                             onEdit: () => _modifier(vehicles[i]),

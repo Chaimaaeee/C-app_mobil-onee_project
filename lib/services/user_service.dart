@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -25,9 +24,7 @@ class UserService {
     final token = AuthService.token;
 
     if (token == null || token.isEmpty) {
-      throw Exception(
-        'Session expirée. Veuillez vous reconnecter.',
-      );
+      throw Exception('Session expirée. Veuillez vous reconnecter.');
     }
 
     return {
@@ -37,9 +34,7 @@ class UserService {
     };
   }
 
-  static Map<String, dynamic> _decode(
-    http.Response response,
-  ) {
+  static Map<String, dynamic> _decode(http.Response response) {
     Map<String, dynamic> data;
 
     try {
@@ -54,8 +49,7 @@ class UserService {
       throw Exception('Réponse invalide du serveur.');
     }
 
-    if (response.statusCode < 200 ||
-        response.statusCode >= 300) {
+    if (response.statusCode < 200 || response.statusCode >= 300) {
       final errors = data['errors'];
 
       if (errors is Map && errors.isNotEmpty) {
@@ -66,9 +60,7 @@ class UserService {
         }
       }
 
-      throw Exception(
-        data['message'] ?? 'Une erreur est survenue.',
-      );
+      throw Exception(data['message'] ?? 'Une erreur est survenue.');
     }
 
     return data;
@@ -82,15 +74,6 @@ class UserService {
   static String _string(dynamic value) {
     return value?.toString() ?? '';
   }
-
-  static const Map<String, String> _rolesLaravel = {
-    'AGENT': 'AGENT',
-    'CHEF_SERVICE': 'CHEF_SERVICE',
-    'CHEF_DIVISION': 'CHEF_DIVISION',
-    'DIRECTEUR': 'DIRECTEUR',
-    'SMC': 'SMC',
-    'ADMIN': 'ADMIN',
-  };
 
   static String roleToLaravel(UserRole role) {
     return switch (role) {
@@ -123,9 +106,7 @@ class UserService {
     Map<String, dynamic> agent,
     List<dynamic> comptes,
   ) {
-    final roleValue = comptes.isNotEmpty
-        ? _string(comptes.first['role'])
-        : '';
+    final roleValue = comptes.isNotEmpty ? _string(comptes.first['role']) : '';
 
     final role = roleFromLaravel(roleValue);
 
@@ -158,14 +139,13 @@ class UserService {
         ? Map<String, dynamic>.from(agent['responsable'])
         : <String, dynamic>{};
 
-    final soldeValue =
-        solde['solde_annuel'] ?? solde['solde_disponible'] ?? 0;
+    final soldeValue = solde['solde_annuel'] ?? solde['solde_disponible'] ?? 0;
 
     final responsableNom = responsable.isEmpty
         ? nonApplicable
         : '${_string(responsable['prenom'])} '
-                '${_string(responsable['nom'])}'
-            .trim();
+                  '${_string(responsable['nom'])}'
+              .trim();
 
     return AppUser(
       agentId: _toInt(agent['id']),
@@ -184,9 +164,7 @@ class UserService {
           : _string(service['nom_service']),
       responsable: responsableNom,
       situation: _string(agent['situation']),
-      soldeConge: double.tryParse(soldeValue.toString())
-              ?.round() ??
-          0,
+      soldeConge: double.tryParse(soldeValue.toString())?.round() ?? 0,
       telephone: _string(agent['telephone']),
       email: emailPersonnel,
       emailResponsable: emailGestion,
@@ -216,18 +194,14 @@ class UserService {
 
       if (compte['agent'] is! Map) continue;
 
-      final agent =
-          Map<String, dynamic>.from(compte['agent']);
+      final agent = Map<String, dynamic>.from(compte['agent']);
 
       final agentId = _toInt(agent['id']);
 
       if (agentId == null) continue;
 
       if (!agents.containsKey(agentId)) {
-        agents[agentId] = {
-          'agent': agent,
-          'comptes': <dynamic>[],
-        };
+        agents[agentId] = {'agent': agent, 'comptes': <dynamic>[]};
       }
 
       agents[agentId]!['comptes'].add(compte);
@@ -260,7 +234,8 @@ class UserService {
     return users.value.where((u) {
       final nomComplet = '${u.prenom} ${u.nom}'.toLowerCase();
 
-      final matchesQuery = q.isEmpty ||
+      final matchesQuery =
+          q.isEmpty ||
           nomComplet.contains(q) ||
           u.matricule.toLowerCase().contains(q);
 
@@ -273,9 +248,7 @@ class UserService {
   // --------------------------------------------------
 
   static bool matriculeExists(String matricule) {
-    return users.value.any(
-      (u) => u.matricule.trim() == matricule.trim(),
-    );
+    return users.value.any((u) => u.matricule.trim() == matricule.trim());
   }
 
   static bool emailExists(String email) {
@@ -293,10 +266,7 @@ class UserService {
   // VALIDATIONS
   // --------------------------------------------------
 
-  static String? validateRequired(
-    String? value,
-    String message,
-  ) {
+  static String? validateRequired(String? value, String message) {
     if (value == null || value.trim().isEmpty) {
       return message;
     }
@@ -326,18 +296,14 @@ class UserService {
     return null;
   }
 
-  static String? validateEmail(
-    String? value, {
-    String? other,
-  }) {
+  static String? validateEmail(String? value, {String? other}) {
     final email = (value ?? '').trim().toLowerCase();
 
     if (email.isEmpty) {
       return 'Saisissez un e-mail';
     }
 
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-        .hasMatch(email)) {
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       return 'E-mail mal formaté';
     }
 
@@ -345,8 +311,7 @@ class UserService {
       return 'Cet e-mail existe déjà';
     }
 
-    if (other != null &&
-        email == other.trim().toLowerCase()) {
+    if (other != null && email == other.trim().toLowerCase()) {
       return 'Les deux comptes doivent avoir des e-mails différents';
     }
 
@@ -366,9 +331,7 @@ class UserService {
       return [];
     }
 
-    final query = <String, String>{
-      'role': roleToLaravel(role),
-    };
+    final query = <String, String>{'role': roleToLaravel(role)};
 
     if (divisionId != null) {
       query['division_id'] = divisionId.toString();
@@ -382,19 +345,14 @@ class UserService {
       '${AuthService.baseUrl}/users/responsables',
     ).replace(queryParameters: query);
 
-    final response = await http.get(
-      uri,
-      headers: _headers,
-    );
+    final response = await http.get(uri, headers: _headers);
 
     final data = _decode(response);
 
-    final List<dynamic> result =
-        data['responsables'] ?? [];
+    final List<dynamic> result = data['responsables'] ?? [];
 
     final responsables = result.map((item) {
-      final agent =
-          Map<String, dynamic>.from(item as Map);
+      final agent = Map<String, dynamic>.from(item as Map);
 
       final comptes = agent['users'] is List
           ? List<dynamic>.from(agent['users'])
@@ -424,8 +382,7 @@ class UserService {
               u.service == service;
 
         case UserRole.chefService:
-          return u.role == UserRole.chefDivision &&
-              u.division == division;
+          return u.role == UserRole.chefDivision && u.division == division;
 
         case UserRole.chefDivision:
           return u.role == UserRole.directeur;
@@ -457,8 +414,7 @@ class UserService {
     }
 
     final existe = disponibles.any(
-      (u) => u.nomComplet == responsable ||
-          u.nom == responsable,
+      (u) => u.nomComplet == responsable || u.nom == responsable,
     );
 
     if (!existe) {
@@ -491,35 +447,27 @@ class UserService {
   }) {
     final isDirector = role == UserRole.directeur;
 
-    final hasManagerAccount =
-        role.hasTwoAccounts || isDirector;
+    final hasManagerAccount = role.hasTwoAccounts || isDirector;
 
     return AppUser(
       agentId: null,
       divisionId: isDirector ? null : divisionId,
-      serviceId: isDirector || role == UserRole.chefDivision
-          ? null
-          : serviceId,
+      serviceId: isDirector || role == UserRole.chefDivision ? null : serviceId,
       responsableId: isDirector ? null : responsableId,
       matricule: matricule.trim(),
       nom: nom.trim(),
       prenom: prenom.trim(),
       role: role,
-      division: isDirector
-          ? nonApplicable
-          : division ?? nonApplicable,
+      division: isDirector ? nonApplicable : division ?? nonApplicable,
       service: isDirector || role == UserRole.chefDivision
           ? nonApplicable
           : service ?? nonApplicable,
-      responsable: isDirector
-          ? nonApplicable
-          : responsable ?? nonApplicable,
+      responsable: isDirector ? nonApplicable : responsable ?? nonApplicable,
       situation: situation,
       soldeConge: soldeConge,
       telephone: telephone.trim(),
       email: isDirector ? '' : emailPersonnel.trim(),
-      emailResponsable:
-          hasManagerAccount ? emailResponsable.trim() : null,
+      emailResponsable: hasManagerAccount ? emailResponsable.trim() : null,
     );
   }
 
@@ -550,8 +498,7 @@ class UserService {
       });
     }
 
-    if (user.role.hasTwoAccounts ||
-        user.role == UserRole.directeur) {
+    if (user.role.hasTwoAccounts || user.role == UserRole.directeur) {
       comptes.add({
         'type_compte': 'gestion',
         'email': user.emailResponsable ?? '',
@@ -567,13 +514,9 @@ class UserService {
       'division_id': user.divisionId,
       'service_id': user.serviceId,
       'responsable_id': user.responsableId,
-      'telephone': user.telephone.isEmpty
-          ? null
-          : user.telephone,
+      'telephone': user.telephone.isEmpty ? null : user.telephone,
       'situation': user.situation,
-      'solde_annuel': user.role == UserRole.directeur
-          ? null
-          : user.soldeConge,
+      'solde_annuel': user.role == UserRole.directeur ? null : user.soldeConge,
       'comptes': comptes,
     };
   }
@@ -633,9 +576,7 @@ class UserService {
     }
 
     final response = await http.put(
-      Uri.parse(
-        '${AuthService.baseUrl}/users/${user.agentId}',
-      ),
+      Uri.parse('${AuthService.baseUrl}/users/${user.agentId}'),
       headers: _headers,
       body: jsonEncode(payload),
     );
@@ -657,9 +598,7 @@ class UserService {
 
     _decode(response);
 
-    users.value = users.value
-        .where((u) => u.agentId != agentId)
-        .toList();
+    users.value = users.value.where((u) => u.agentId != agentId).toList();
   }
 
   // --------------------------------------------------
@@ -667,45 +606,29 @@ class UserService {
   // --------------------------------------------------
 
   static int countInDivision(String division) {
-    return users.value
-        .where((u) => u.division == division)
-        .length;
+    return users.value.where((u) => u.division == division).length;
   }
 
   static int countInService(String service) {
-    return users.value
-        .where((u) => u.service == service)
-        .length;
+    return users.value.where((u) => u.service == service).length;
   }
 
   // --------------------------------------------------
   // RENOMMAGE LOCAL POUR STRUCTURES
   // --------------------------------------------------
 
-  static void renameDivision(
-    String ancien,
-    String nouveau,
-  ) {
+  static void renameDivision(String ancien, String nouveau) {
     users.value = [
       for (final u in users.value)
-        u.division == ancien
-            ? u.copyWith(division: nouveau)
-            : u,
+        u.division == ancien ? u.copyWith(division: nouveau) : u,
     ];
   }
 
-  static void renameService(
-    String ancien,
-    String nouveau,
-    String division,
-  ) {
+  static void renameService(String ancien, String nouveau, String division) {
     users.value = [
       for (final u in users.value)
         u.service == ancien
-            ? u.copyWith(
-                service: nouveau,
-                division: division,
-              )
+            ? u.copyWith(service: nouveau, division: division)
             : u,
     ];
   }

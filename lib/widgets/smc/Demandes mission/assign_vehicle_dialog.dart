@@ -35,8 +35,12 @@ class _AssignDialogState extends State<_AssignDialog> {
   int? _vehicleId;
   String? _erreur;
 
-  void _affecter() {
-    final erreur = MissionRequestService.instance.assignPersonal(widget.mission, _vehicleId);
+  Future<void> _affecter() async {
+    final erreur = await MissionRequestService.instance.assignPersonal(
+      widget.mission,
+      _vehicleId,
+    );
+    if (!mounted) return;
     if (erreur != null) {
       setState(() => _erreur = erreur);
       return;
@@ -51,15 +55,23 @@ class _AssignDialogState extends State<_AssignDialog> {
       agentNom: '${m.agentName} — ${m.objet}',
     );
     if (motif == null || !mounted) return;
-    MissionRequestService.instance.refuse([m], motif);
-    if (mounted) Navigator.pop(context, AssignOutcome.refused);
+    final failure = await MissionRequestService.instance.refuse([m], motif);
+    if (!mounted) return;
+    if (failure != null) {
+      setState(() => _erreur = failure);
+      return;
+    }
+    Navigator.pop(context, AssignOutcome.refused);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final m = widget.mission;
-    final vehicles = AssignmentService.instance.availableVehicles(m.dateAller, m.dateRetour);
+    final vehicles = AssignmentService.instance.availableVehicles(
+      m.dateAller,
+      m.dateRetour,
+    );
 
     return AlertDialog(
       backgroundColor: c.surface,
@@ -81,13 +93,15 @@ class _AssignDialogState extends State<_AssignDialog> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text.rich(
-                    TextSpan(children: [
-                      TextSpan(
-                        text: m.agentName,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      TextSpan(text: ' — ${m.objet}'),
-                    ]),
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: m.agentName,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        TextSpan(text: ' — ${m.objet}'),
+                      ],
+                    ),
                     style: TextStyle(fontSize: 13.5, color: c.onSurface),
                   ),
                   const SizedBox(height: 4),
