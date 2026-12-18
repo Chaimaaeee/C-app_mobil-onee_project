@@ -38,6 +38,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
 
   bool _loadingStructure = true;
   bool _loadingResponsables = false;
+  int _responsablesRequest = 0;
   bool _saving = false;
 
   String? _errorStructure;
@@ -82,6 +83,11 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
   bool get _isDirector => _role == UserRole.directeur;
 
   bool get _needsDivision => _role != null && !_isDirector;
+
+  // Les champs restent visibles même avant le choix du rôle.
+  bool get _canSelectDivision => !_isDirector;
+  bool get _canSelectService =>
+      !_isDirector && _role != UserRole.chefDivision;
 
   bool get _needsService =>
       _role == UserRole.agent ||
@@ -153,11 +159,13 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
         final division = StructureService.divisions.value
             .where((d) => d.id == user.divisionId)
             .firstOrNull;
-        _division = division?.nom;
-        _service = division?.services
-            .where((s) => s.id == user.serviceId)
-            .firstOrNull
-            ?.nom;
+        _division = _canSelectDivision ? division?.nom : null;
+        _service = _canSelectService
+            ? division?.services
+                .where((s) => s.id == user.serviceId)
+                .firstOrNull
+                ?.nom
+            : null;
         await _loadResponsables(initialId: user.responsableId);
         if (!mounted) return;
       }
@@ -177,36 +185,19 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
 
   // Charger les responsables selon le rôle et la structure.
   Future<void> _loadResponsables({int? initialId}) async {
-    if (_role == null || _isDirector) {
-      setState(() {
-        _responsables = [];
-        _responsableId = null;
-      });
-      return;
-    }
+    final request = ++_responsablesRequest;
+    final role = _role;
+    final divisionId = _divisionId;
+    final serviceId = _serviceId;
 
-    // Les rôles suivants nécessitent une division et un service.
-    if (_needsService && (_divisionId == null || _serviceId == null)) {
+    if (role == null ||
+        _isDirector ||
+        (_needsDivision && divisionId == null) ||
+        (_needsService && serviceId == null)) {
       setState(() {
         _responsables = [];
         _responsableId = null;
-      });
-      return;
-    }
-
-    // Le chef de service nécessite uniquement une division.
-    if (_role == UserRole.chefService && _divisionId == null) {
-      setState(() {
-        _responsables = [];
-        _responsableId = null;
-      });
-      return;
-    }
-
-    if (_role == UserRole.chefDivision && _divisionId == null) {
-      setState(() {
-        _responsables = [];
-        _responsableId = null;
+        _loadingResponsables = false;
       });
       return;
     }
@@ -219,16 +210,17 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
 
     try {
       final result = await UserService.fetchResponsables(
-        role: _role!,
-        divisionId: _divisionId,
-        serviceId: _serviceId,
+        role: role,
+        divisionId: divisionId,
+        serviceId: serviceId,
       );
 
-      if (!mounted) return;
+      // Ignorer une réponse si l'affectation a changé entre-temps.
+      if (!mounted || request != _responsablesRequest) return;
 
       setState(() {
         _responsables = result
-            .where((r) => r.agentId != widget.user?.agentId)
+            .where((r) => r.agentId != null && r.agentId != widget.user?.agentId)
             .toList();
         if (_responsables.any((r) => r.agentId == initialId)) {
           _responsableId = initialId;
@@ -236,7 +228,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
         _loadingResponsables = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != _responsablesRequest) return;
 
       setState(() {
         _loadingResponsables = false;
@@ -252,8 +244,8 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
   void _onRoleChanged(UserRole? role) {
     setState(() {
       _role = role;
-      _division = null;
-      _service = null;
+      if (!_canSelectDivision) _division = null;
+      if (!_canSelectService) _service = null;
       _responsableId = null;
       _responsables = [];
     });
@@ -655,7 +647,8 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
             ),
 
             DropdownButtonFormField<UserRole>(
-              value: _role,
+              initialValue: _role,
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Rôle',
                 border: OutlineInputBorder(),
@@ -663,7 +656,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
               items: UserRole.values.map((role) {
                 return DropdownMenuItem<UserRole>(
                   value: role,
-                  child: Text(role.label),
+                  child: Text(role.label, overflow: TextOverflow.ellipsis),
                 );
               }).toList(),
               validator: (value) =>
@@ -671,39 +664,69 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
               onChanged: _onRoleChanged,
             ),
 
-            if (_needsDivision) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _division,
-                decoration: const InputDecoration(
-                  labelText: 'Division',
-                  border: OutlineInputBorder(),
-                ),
-                items: _divisionNames.map((name) {
-                  return DropdownMenuItem(value: name, child: Text(name));
-                }).toList(),
-                validator: (value) =>
-                    value == null ? 'Choisissez une division.' : null,
-                onChanged: _onDivisionChanged,
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: ValueKey('division-$_role'),
+              initialValue: _division,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Division',
+                border: const OutlineInputBorder(),
+                helperMaxLines: 2,
+                helperText: !_canSelectDivision
+                    ? 'Non applicable pour ce rôle.'
+                    : _divisionNames.isEmpty
+                        ? 'Aucune division disponible.'
+                        : null,
               ),
-            ],
+              items: _divisionNames.map((name) {
+                return DropdownMenuItem(
+                  value: name,
+                  child: Text(name, overflow: TextOverflow.ellipsis),
+                );
+              }).toList(),
+              validator: (value) =>
+                  _needsDivision && value == null
+                      ? 'Choisissez une division.'
+                      : null,
+              onChanged: _canSelectDivision && _divisionNames.isNotEmpty
+                  ? _onDivisionChanged
+                  : null,
+            ),
 
-            if (_needsService) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _service,
-                decoration: const InputDecoration(
-                  labelText: 'Service',
-                  border: OutlineInputBorder(),
-                ),
-                items: _serviceNames.map((name) {
-                  return DropdownMenuItem(value: name, child: Text(name));
-                }).toList(),
-                validator: (value) =>
-                    value == null ? 'Choisissez un service.' : null,
-                onChanged: _division == null ? null : _onServiceChanged,
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: ValueKey('service-$_role-$_division'),
+              initialValue: _service,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Service',
+                border: const OutlineInputBorder(),
+                helperMaxLines: 2,
+                helperText: !_canSelectService
+                    ? 'Non applicable pour ce rôle.'
+                    : _division == null
+                        ? 'Choisissez d’abord une division.'
+                        : _serviceNames.isEmpty
+                            ? 'Aucun service disponible dans cette division.'
+                            : null,
               ),
-            ],
+              items: _serviceNames.map((name) {
+                return DropdownMenuItem(
+                  value: name,
+                  child: Text(name, overflow: TextOverflow.ellipsis),
+                );
+              }).toList(),
+              validator: (value) =>
+                  _needsService && value == null
+                      ? 'Choisissez un service.'
+                      : null,
+              onChanged: _canSelectService &&
+                      _division != null &&
+                      _serviceNames.isNotEmpty
+                  ? _onServiceChanged
+                  : null,
+            ),
 
             if (_role != null && !_isDirector) ...[
               const SizedBox(height: 12),
@@ -721,7 +744,11 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
             if (_role != null && !_isDirector) ...[
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
-                value: _responsableId,
+                key: ValueKey(
+                  'responsable-$_responsablesRequest-$_loadingResponsables',
+                ),
+                initialValue: _responsableId,
+                isExpanded: true,
                 decoration: InputDecoration(
                   labelText: 'Responsable hiérarchique',
                   border: const OutlineInputBorder(),
@@ -732,7 +759,10 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
                 items: _responsables.map((responsable) {
                   return DropdownMenuItem<int>(
                     value: responsable.agentId,
-                    child: Text(responsable.nomComplet),
+                    child: Text(
+                      responsable.nomComplet,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   );
                 }).toList(),
                 onChanged: _loadingResponsables || _responsables.isEmpty
