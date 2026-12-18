@@ -625,6 +625,28 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
               keyboardType: TextInputType.phone,
             ),
 
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _situation,
+              decoration: const InputDecoration(
+                labelText: 'Situation',
+                border: OutlineInputBorder(),
+              ),
+              validator: (value) =>
+                  value == null ? "Choisissez une situation" : null,
+              items: _situations.map((situation) {
+                return DropdownMenuItem(
+                  value: situation,
+                  child: Text(situation),
+                );
+              }).toList(),
+              onChanged: (value) {
+                setState(() {
+                  _situation = value;
+                });
+              },
+            ),
+
             const SizedBox(height: 20),
 
             _buildSectionTitle(
@@ -680,30 +702,6 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
                 validator: (value) =>
                     value == null ? 'Choisissez un service.' : null,
                 onChanged: _division == null ? null : _onServiceChanged,
-              ),
-            ],
-
-            if (_role != null) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _situation,
-                decoration: const InputDecoration(
-                  labelText: 'Situation',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) =>
-                    value == null ? "Choisissez une situation" : null,
-                items: _situations.map((situation) {
-                  return DropdownMenuItem(
-                    value: situation,
-                    child: Text(situation),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _situation = value;
-                  });
-                },
               ),
             ],
 
