@@ -28,6 +28,15 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     final now = DateTime.now();
     _month = now.month;
     _year = now.year;
+    AdminRequestService.revision.addListener(_updated);
+  }
+
+  void _updated() { if (mounted) setState(() {}); }
+
+  @override
+  void dispose() {
+    AdminRequestService.revision.removeListener(_updated);
+    super.dispose();
   }
 
   @override
@@ -92,6 +101,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 'De': formatDate(l.dateDebut),
                 'Au': formatDate(l.dateFin),
                 'Jours': '${l.jours}',
+                if (l.motifRefus != null) 'Motif du refus': l.motifRefus!,
               },
             )
         else
@@ -110,6 +120,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 'Date de retour': formatDate(m.dateRetour),
                 'Type de transport': m.transport,
                 'Voiture de service': m.voiture ?? '—',
+                if (m.affectation != null) 'Traitement SMC': m.affectation!,
+                if (m.motifRefus != null) 'Motif du refus': m.motifRefus!,
               },
             ),
       ],

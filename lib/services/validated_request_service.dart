@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../models/admin/validated_mission.dart';
 import '../models/admin/validated_leave.dart';
 import '../models/request_item.dart';
@@ -6,6 +7,7 @@ import 'api.dart';
 import 'request_service.dart';
 
 class AdminRequestService {
+  static final revision = ValueNotifier<int>(0);
   static final _leaves = <AdminLeave>[];
   static final _missions = <AdminMission>[];
   static void clear() {
@@ -28,6 +30,7 @@ class AdminRequestService {
             division: a['division']?['nom_division'] ?? '—',
             status: item.status,
             type: item.type!,
+            motifRefus: item.motifRefus,
             dateDebut: item.dateDebut,
             dateFin: item.dateFin,
           ),
@@ -45,11 +48,14 @@ class AdminRequestService {
             dateAller: item.dateDebut,
             dateRetour: item.dateFin,
             transport: item.transport ?? '',
+            affectation: item.affectation,
+            motifRefus: item.motifRefus,
             voiture: v == null ? null : "${v['matricule']} — ${v['marque']}",
           ),
         );
       }
     }
+    revision.value++;
   }
 
   // Les congés d'un mois (1 à 12) et d'une année.

@@ -8,20 +8,23 @@ class NotificationService {
       notifications.value.where((n) => !n.read).length;
   static Future<void> refresh() async {
     notifications.value = (await Api.list('/notifications')).map((row) {
-      final status = row['demande']?['statut_demande'];
+      final message = row['message'].toString().toLowerCase();
+      final status = row['type'] ?? (message.contains('refus') ? 'refus' :
+          message.contains('validée') || message.contains('affecté') ? 'validation' : 'nouvelle_demande');
       return AppNotification(
         id: row['id'],
+        demandeId: row['demande_id'],
         message: row['message'],
         date: DateTime.parse(row['date_envoi']).toLocal(),
         read: row['est_lue'],
         type: switch (status) {
-          'validee' => NotificationType.validee,
-          'refusee' => NotificationType.refusee,
+          'validation' => NotificationType.validee,
+          'refus' => NotificationType.refusee,
           _ => NotificationType.recue,
         },
         title: switch (status) {
-          'validee' => 'Demande validée',
-          'refusee' => 'Demande refusée',
+          'validation' => 'Demande validée',
+          'refus' => 'Demande refusée',
           _ => 'Notification',
         },
       );

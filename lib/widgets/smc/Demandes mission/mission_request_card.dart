@@ -100,6 +100,8 @@ class MissionRequestCard extends StatelessWidget {
             InfoItem('Trajet', mission.trajet),
             InfoItem('Date aller', fmtDate(mission.dateAller)),
             InfoItem('Date retour', fmtDate(mission.dateRetour)),
+            if (mission.vehicleLabel != null) InfoItem('Véhicule', mission.vehicleLabel!),
+            if (mission.motifRefus != null) InfoItem('Motif du refus', mission.motifRefus!),
           ]),
           const SizedBox(height: 10),
           Text.rich(

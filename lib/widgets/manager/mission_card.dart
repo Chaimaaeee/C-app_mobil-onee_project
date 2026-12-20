@@ -44,6 +44,7 @@ class MissionCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           InfoGrid(items: [
+            InfoItem('Suivi global', mission.suiviGlobal),
             InfoItem('Objet', mission.objet),
             InfoItem('Trajet', mission.trajet),
             InfoItem('Date aller', fmtDate(mission.dateAller)),

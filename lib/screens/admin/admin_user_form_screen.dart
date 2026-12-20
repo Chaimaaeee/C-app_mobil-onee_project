@@ -21,6 +21,10 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
   final _prenomController = TextEditingController();
   final _soldeController = TextEditingController();
   final _telephoneController = TextEditingController();
+  final _adresseController = TextEditingController();
+  final _directionController = TextEditingController();
+  bool _hidePersonalPassword = true;
+  bool _hideGestionPassword = true;
 
   final _emailPersonnelController = TextEditingController();
   final _passwordPersonnelController = TextEditingController();
@@ -54,6 +58,8 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
       _nomController.text = user.nom;
       _prenomController.text = user.prenom;
       _telephoneController.text = user.telephone;
+      _adresseController.text = user.adresse;
+      _directionController.text = user.direction;
       _soldeController.text = user.soldeConge.toString();
       _emailPersonnelController.text = user.email;
       _emailGestionController.text = user.emailResponsable ?? '';
@@ -72,6 +78,8 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
     _prenomController.dispose();
     _soldeController.dispose();
     _telephoneController.dispose();
+    _adresseController.dispose();
+    _directionController.dispose();
     _emailPersonnelController.dispose();
     _passwordPersonnelController.dispose();
     _emailGestionController.dispose();
@@ -380,6 +388,8 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
         situation: _situation!,
         soldeConge: _isDirector ? 0 : int.parse(_soldeController.text.trim()),
         telephone: _telephoneController.text.trim(),
+        adresse: _adresseController.text.trim(),
+        direction: _directionController.text.trim(),
         emailPersonnel: _hasPersonalAccount
             ? _emailPersonnelController.text.trim()
             : '',
@@ -440,6 +450,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
     String? Function(String?)? validator,
     TextInputType keyboardType = TextInputType.text,
     bool obscureText = false,
+    Widget? suffixIcon,
     bool readOnly = false,
   }) {
     return TextFormField(
@@ -451,6 +462,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
+        suffixIcon: suffixIcon,
         border: const OutlineInputBorder(),
       ),
     );
@@ -478,6 +490,8 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
     required TextEditingController emailController,
     required TextEditingController passwordController,
   }) {
+    final isPersonal = passwordController == _passwordPersonnelController;
+    final hidden = isPersonal ? _hidePersonalPassword : _hideGestionPassword;
     final existing = passwordController == _passwordPersonnelController
         ? widget.user?.email.isNotEmpty == true
         : widget.user?.emailResponsable?.isNotEmpty == true;
@@ -497,7 +511,18 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
               ? 'Nouveau mot de passe (facultatif)'
               : 'Mot de passe',
           controller: passwordController,
-          obscureText: true,
+          obscureText: hidden,
+          suffixIcon: IconButton(
+            tooltip: hidden ? 'Afficher le mot de passe' : 'Masquer le mot de passe',
+            icon: Icon(hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+            onPressed: () => setState(() {
+              if (isPersonal) {
+                _hidePersonalPassword = !_hidePersonalPassword;
+              } else {
+                _hideGestionPassword = !_hideGestionPassword;
+              }
+            }),
+          ),
           validator: (v) => existing && (v == null || v.isEmpty)
               ? null
               : _passwordValidator(v),
@@ -618,6 +643,13 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
             ),
 
             const SizedBox(height: 12),
+            _buildTextField(
+              label: 'Adresse',
+              controller: _adresseController,
+              keyboardType: TextInputType.streetAddress,
+              validator: (value) => (value?.length ?? 0) > 255 ? 'Maximum 255 caractères.' : null,
+            ),
+            const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _situation,
               decoration: const InputDecoration(
@@ -646,6 +678,12 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
               Icons.account_tree_outlined,
             ),
 
+            _buildTextField(
+              label: 'Direction',
+              controller: _directionController,
+              validator: (value) => (value?.length ?? 0) > 255 ? 'Maximum 255 caractères.' : null,
+            ),
+            const SizedBox(height: 12),
             DropdownButtonFormField<UserRole>(
               initialValue: _role,
               isExpanded: true,

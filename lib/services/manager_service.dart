@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'api.dart';
+import 'request_service.dart';
+import '../models/request_item.dart';
 
 import '../models/manager/manager_leave_request.dart';
 import '../models/manager/manager_mission_request.dart';
@@ -14,7 +16,12 @@ class ManagerService extends ChangeNotifier {
   final _missions = <ManagerMissionRequest>[];
   final _notifications = <ManagerNotification>[];
   final _nouvelles = <int>{};
+  int _refreshVersion = 0;
+  final _decisionsEnCours = <int>{};
+
   void clear() {
+    _refreshVersion++;
+    _decisionsEnCours.clear();
     _leaves.clear();
     _missions.clear();
     _notifications.clear();
@@ -23,16 +30,26 @@ class ManagerService extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    if (_decisionsEnCours.isNotEmpty) return;
+    final version = ++_refreshVersion;
     final rows = await Api.list('/validations/demandes');
     final alerts = await Api.list('/notifications');
-    clear();
+    if (version != _refreshVersion) return;
+    _leaves.clear();
+    _missions.clear();
+    _notifications.clear();
     for (final r in rows) {
       final a = r['agent'], c = r['conge'], m = r['mission'];
+      final status = _decisionStatus(r['statut_responsable']);
+      final suivi = _suivi(r);
       if (c != null) {
         final rep = c['remplacant'];
         _leaves.add(
           ManagerLeaveRequest(
             id: r['id'],
+            status: status,
+            motifRefus: status == ManagerRequestStatus.refusee ? r['motif_decision_responsable'] : null,
+            suiviGlobal: suivi,
             agentName: "${a['prenom']} ${a['nom']}",
             matricule: a['matricule'],
             grade: '—',
@@ -55,6 +72,9 @@ class ManagerService extends ChangeNotifier {
         _missions.add(
           ManagerMissionRequest(
             id: r['id'],
+            status: status,
+            motifRefus: status == ManagerRequestStatus.refusee ? r['motif_decision_responsable'] : null,
+            suiviGlobal: suivi,
             agentName: "${a['prenom']} ${a['nom']}",
             matricule: a['matricule'],
             grade: '—',
@@ -65,7 +85,7 @@ class ManagerService extends ChangeNotifier {
             objet: m['objet_mission'],
             trajet: "${m['ville_depart']} → ${m['ville_destination']}",
             dateAller: Api.day(m['date_aller']),
-            dateRetour: Api.day(m['date_retour']),
+            dateRetour: Api.day(m['date_retour'] ?? m['date_aller']),
             transport: m['type_transport'] ?? '',
             observations: m['observations'] ?? '',
           ),
@@ -78,13 +98,39 @@ class ManagerService extends ChangeNotifier {
           id: n['id'],
           message: n['message'],
           date: DateTime.parse(n['date_envoi']).toLocal(),
-          type: ManagerNotificationType.nouvelleDemande,
+          type: switch (n['type'] ?? 'nouvelle_demande') {
+            'validation' => ManagerNotificationType.validation,
+            'refus' => ManagerNotificationType.refus,
+            _ => ManagerNotificationType.nouvelleDemande,
+          },
+          demandeId: n['demande_id'],
+          demandeType: n['demande']?['type_demande'],
+          suivi: n['demande'] == null ? null : _suivi(Map<String, dynamic>.from(n['demande'])),
           isRead: n['est_lue'],
         ),
       );
     }
     notifyListeners();
   }
+  static ManagerRequestStatus _decisionStatus(dynamic status) => switch (status) {
+    'validee' => ManagerRequestStatus.validee,
+    'refusee' => ManagerRequestStatus.refusee,
+    _ => ManagerRequestStatus.enAttente,
+  };
+
+  static String _suivi(Map<String, dynamic> r) {
+    if (r['statut_demande'] == 'validee' &&
+        r['mission']?['type_transport'] == 'Véhicule de service' &&
+        r['mission']?['statut_affectation'] == 'en_attente') {
+      return 'En attente SMC';
+    }
+    return switch (RequestService.effectiveStatus(r)) {
+      RequestStatus.enAttente => 'En attente',
+      RequestStatus.validee => 'Validée',
+      RequestStatus.refusee => 'Refusée',
+    };
+  }
+
   // ---------- Lecture ----------
 
   List<ManagerLeaveRequest> get leaves => List.unmodifiable(_leaves);
@@ -101,44 +147,36 @@ class ManagerService extends ChangeNotifier {
 
   // ---------- Décisions ----------
 
-  Future<void> decideLeave(
-    int id, {
-    required bool valider,
-    String? motif,
-  }) async {
-    await Api.call(
-      "/validations/$id/${valider ? 'accepter' : 'refuser'}",
-      method: 'POST',
-      body: {'commentaire': motif},
-    );
-    final i = _leaves.indexWhere((l) => l.id == id);
-    if (i == -1) return;
-    final leave = _leaves[i];
-    leave.status = valider
-        ? ManagerRequestStatus.validee
-        : ManagerRequestStatus.refusee;
-    leave.motifRefus = valider ? null : motif;
-    notifyListeners(); // prévient les écrans
-  }
+  Future<void> decideLeave(int id, {required bool valider, String? motif}) =>
+      _decide(id, valider: valider, motif: motif);
 
-  Future<void> decideMission(
-    int id, {
-    required bool valider,
-    String? motif,
-  }) async {
-    await Api.call(
-      "/validations/$id/${valider ? 'accepter' : 'refuser'}",
-      method: 'POST',
-      body: {'commentaire': motif},
-    );
-    final i = _missions.indexWhere((m) => m.id == id);
-    if (i == -1) return;
-    final mission = _missions[i];
-    mission.status = valider
-        ? ManagerRequestStatus.validee
-        : ManagerRequestStatus.refusee;
-    mission.motifRefus = valider ? null : motif;
-    notifyListeners();
+  Future<void> decideMission(int id, {required bool valider, String? motif}) =>
+      _decide(id, valider: valider, motif: motif);
+
+  Future<void> _decide(int id, {required bool valider, String? motif}) async {
+    if (!_decisionsEnCours.add(id)) return;
+    _refreshVersion++;
+    try {
+      await Api.call(
+        "/validations/$id/${valider ? 'accepter' : 'refuser'}",
+        method: 'POST',
+        body: {'commentaire': motif},
+      );
+      final status = valider ? ManagerRequestStatus.validee : ManagerRequestStatus.refusee;
+      for (final leave in _leaves.where((l) => l.id == id)) {
+        leave.status = status;
+        leave.motifRefus = valider ? null : motif;
+      }
+      for (final mission in _missions.where((m) => m.id == id)) {
+        mission.status = status;
+        mission.motifRefus = valider ? null : motif;
+      }
+      notifyListeners();
+    } finally {
+      _decisionsEnCours.remove(id);
+    }
+    // La décision est déjà persistée. Une erreur de lecture ne l'annule pas.
+    try { await refresh(); } catch (_) {}
   }
 
   // ---------- Notifications ----------

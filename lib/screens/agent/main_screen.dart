@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/app_page.dart';
 import '../../services/notification_service.dart';
 import '../../services/request_service.dart';
+import '../../services/refresh_loop.dart';
 import '../../widgets/agent/app_bottom_nav.dart';
 import '../../widgets/agent/app_top_bar.dart';
 import 'home_screen.dart';
@@ -28,6 +29,22 @@ class _MainScreenState extends State<MainScreen> {
     TrackScreen(),
     ProfileScreen(),
   ];
+
+  late final _refresh = RefreshLoop(() async {
+    await Future.wait([RequestService.refresh(), NotificationService.refresh()]);
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh.refresh();
+  }
+
+  @override
+  void dispose() {
+    _refresh.dispose();
+    super.dispose();
+  }
 
   Future<void> _update(bool notifications) async {
     try {

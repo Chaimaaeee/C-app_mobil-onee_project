@@ -34,31 +34,36 @@ class _AssignDialog extends StatefulWidget {
 class _AssignDialogState extends State<_AssignDialog> {
   int? _vehicleId;
   String? _erreur;
+  bool _busy = false;
 
   Future<void> _affecter() async {
+    if (_busy) return;
+    setState(() => _busy = true);
     final erreur = await MissionRequestService.instance.assignPersonal(
       widget.mission,
       _vehicleId,
     );
     if (!mounted) return;
     if (erreur != null) {
-      setState(() => _erreur = erreur);
+      setState(() { _erreur = erreur; _busy = false; });
       return;
     }
     Navigator.pop(context, AssignOutcome.assigned);
   }
 
   Future<void> _refuser() async {
+    if (_busy) return;
     final m = widget.mission;
     final motif = await showRefuseDialog(
       context,
       agentNom: '${m.agentName} — ${m.objet}',
     );
     if (motif == null || !mounted) return;
+    setState(() => _busy = true);
     final failure = await MissionRequestService.instance.refuse([m], motif);
     if (!mounted) return;
     if (failure != null) {
-      setState(() => _erreur = failure);
+      setState(() { _erreur = failure; _busy = false; });
       return;
     }
     Navigator.pop(context, AssignOutcome.refused);
@@ -128,7 +133,7 @@ class _AssignDialogState extends State<_AssignDialog> {
       actionsOverflowButtonSpacing: 8,
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: _busy ? null : () => Navigator.pop(context),
           child: Text('Annuler', style: TextStyle(color: c.onSurfaceVariant)),
         ),
         FilledButton(
@@ -136,7 +141,7 @@ class _AssignDialogState extends State<_AssignDialog> {
             backgroundColor: c.error,
             foregroundColor: c.onError,
           ),
-          onPressed: _refuser,
+          onPressed: _busy ? null : _refuser,
           child: const Text('Refuser'),
         ),
         FilledButton(
@@ -144,8 +149,8 @@ class _AssignDialogState extends State<_AssignDialog> {
             backgroundColor: c.primary,
             foregroundColor: c.onPrimary,
           ),
-          onPressed: _affecter,
-          child: const Text('Affecter'),
+          onPressed: _busy ? null : _affecter,
+          child: Text(_busy ? 'Traitement...' : 'Valider'),
         ),
       ],
     );

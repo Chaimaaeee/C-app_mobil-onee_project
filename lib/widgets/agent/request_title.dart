@@ -33,6 +33,8 @@ class RequestTile extends StatelessWidget {
                     '${formatDate(item.dateDebut)} → ${formatDate(item.dateFin)} · ${item.jours} j',
                     style: TextStyle(
                         fontSize: 12, color: colors.onSurfaceVariant)),
+                if (item.affectation != null)
+                  Text(item.affectation!, style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
               ],
             ),
           ),

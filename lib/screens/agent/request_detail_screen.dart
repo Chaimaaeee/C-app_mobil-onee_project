@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/request_item.dart';
+import '../../services/request_service.dart';
 import '../../utils/format_utils.dart';
 import '../../widgets/agent/app_card.dart';
 import '../../widgets/agent/pdf_card.dart';
@@ -22,6 +23,15 @@ class RequestDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<List<RequestItem>>(
+      valueListenable: RequestService.requests,
+      builder: (context, items, _) => _buildDetail(
+        context, items.where((r) => r.id == item.id).firstOrNull ?? item,
+      ),
+    );
+  }
+
+  Widget _buildDetail(BuildContext context, RequestItem item) {
     final colors = Theme.of(context).colorScheme;
     final isLeave = item.kind == RequestKind.conge;
 
@@ -120,7 +130,10 @@ class RequestDetailScreen extends StatelessWidget {
             // 2. Détails de la demande
             AppCard(
               child: Column(
-                children: rows,
+                children: [
+                  ...rows,
+                  if (item.motifRefus != null) DetailRow(label: 'Motif du refus', value: item.motifRefus!),
+                ],
               ),
             ),
 

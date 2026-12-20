@@ -68,6 +68,7 @@ class _ManagerMissionsScreenState extends State<ManagerMissionsScreen> {
           InfoItem('Matricule', m.matricule),
           InfoItem('Situation', m.situation),
           InfoItem('Date de demande', fmtDateTime(m.dateDemande)),
+          InfoItem('Suivi global', m.suiviGlobal),
         ]),
         DetailSection('Détails de la mission', [
           InfoItem('Objet', m.objet),

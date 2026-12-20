@@ -15,7 +15,11 @@ class MissionRequestService extends ChangeNotifier {
   static final MissionRequestService instance = MissionRequestService._();
 
   final _missions = <SmcMissionRequest>[];
+  int _version = 0;
+  bool _processing = false;
   void clear() {
+    _version++;
+    _processing = false;
     _missions.clear();
     AssignmentService.instance.clear();
     VehicleService.instance.clear();
@@ -23,12 +27,16 @@ class MissionRequestService extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    if (_processing) return;
+    final version = ++_version;
     await VehicleService.instance.refresh();
     final rows = await Api.list('/smc/suivi');
+    if (version != _version) return;
     _missions.clear();
     AssignmentService.instance.clear();
     for (final r in rows) {
       final a = r['demande']['agent'];
+      final vehicle = r['vehicule'];
       final m = SmcMissionRequest(
         id: r['id'],
         agentName: "${a['prenom']} ${a['nom']}",
@@ -39,6 +47,10 @@ class MissionRequestService extends ChangeNotifier {
         dateRetour: Api.day(r['date_retour'] ?? r['date_aller']),
         observations: r['observations'] ?? '',
         motifRefus: r['motif_affectation'],
+        groupeId: r['groupe_id'],
+        vehicleLabel: vehicle == null ? null : "${vehicle['matricule']} — ${vehicle['marque']}",
+        affectationDebut: r['affectation_debut'] == null ? null : Api.day(r['affectation_debut']),
+        affectationFin: r['affectation_fin'] == null ? null : Api.day(r['affectation_fin']),
         status: switch (r['statut_affectation']) {
           'affectee' => SmcMissionStatus.affectee,
           'refusee' => SmcMissionStatus.refusee,
@@ -47,7 +59,7 @@ class MissionRequestService extends ChangeNotifier {
       );
       _missions.add(m);
       final v = VehicleService.instance.byId(r['vehicule_id']);
-      if (v != null) {
+      if (v != null && m.status == SmcMissionStatus.affectee) {
         AssignmentService.instance.createFor(
           [m],
           v,
@@ -73,16 +85,25 @@ class MissionRequestService extends ChangeNotifier {
 
   // Les AUTRES missions en attente qui ont le même trajet.
   List<SmcMissionRequest> combinableWith(SmcMissionRequest mission) {
-    final trajet = mission.trajet.trim().toLowerCase();
     return _missions
         .where(
           (m) =>
               m.id != mission.id &&
               m.status == SmcMissionStatus.enAttente &&
-              m.trajet.trim().toLowerCase() == trajet,
+              compatible(mission, m),
         )
         .toList();
   }
+
+  static bool compatible(SmcMissionRequest a, SmcMissionRequest b) =>
+      _normaliserTrajet(a.trajet) == _normaliserTrajet(b.trajet) &&
+      _weekStart(a.dateAller) == _weekStart(b.dateAller);
+
+  static String _normaliserTrajet(String trajet) =>
+      trajet.split('→').map((ville) => ville.trim().toLowerCase()).join('→');
+
+  static DateTime _weekStart(DateTime d) =>
+      DateTime.utc(d.year, d.month, d.day).subtract(Duration(days: d.weekday - 1));
 
   bool isCombinable(SmcMissionRequest mission) =>
       mission.status == SmcMissionStatus.enAttente &&
@@ -117,10 +138,17 @@ class MissionRequestService extends ChangeNotifier {
     required DateTime? retour,
     required int? vehicleId,
   }) async {
+    if (others.isEmpty) return 'Sélectionnez au moins une autre mission.';
+    if (!others.every((m) => combinableWith(main).any((c) => c.id == m.id))) {
+      return 'Les missions doivent avoir le même trajet et la même semaine de départ.';
+    }
     if (aller == null) return "La date d'aller est obligatoire.";
     if (retour == null) return 'La date de retour est obligatoire.';
     if (retour.isBefore(aller)) {
       return "La date de retour doit être après la date d'aller.";
+    }
+    if ([main, ...others].any((m) => aller.isAfter(m.dateAller) || retour.isBefore(m.dateRetour))) {
+      return 'Les dates doivent couvrir toutes les missions sélectionnées.';
     }
     final vehicle = VehicleService.instance.byId(vehicleId);
     if (vehicle == null) return 'Veuillez sélectionner un véhicule.';
@@ -132,8 +160,12 @@ class MissionRequestService extends ChangeNotifier {
 
   Future<String?> refuse(List<SmcMissionRequest> missions, String motif) async {
     if (motif.trim().isEmpty) return 'Le motif du refus est obligatoire.';
+    if (_processing) return 'Un traitement est déjà en cours.';
+    if (missions.isEmpty) return 'Sélectionnez une mission.';
+    _processing = true;
+    _version++;
     try {
-      await Api.call(
+      final result = await Api.call(
         '/smc/decision',
         method: 'POST',
         body: {
@@ -142,15 +174,19 @@ class MissionRequestService extends ChangeNotifier {
           'motif': motif.trim(),
         },
       );
+      for (final m in missions) {
+        _replace(m.copyWith(
+          status: SmcMissionStatus.refusee, motifRefus: motif.trim(),
+          groupeId: result['groupe_id'],
+        ));
+      }
+      notifyListeners();
     } catch (e) {
       return e.toString();
+    } finally {
+      _processing = false;
     }
-    for (final m in missions) {
-      _replace(
-        m.copyWith(status: SmcMissionStatus.refusee, motifRefus: motif.trim()),
-      );
-    }
-    notifyListeners();
+    try { await refresh(); } catch (_) {}
     return null;
   }
 
@@ -172,8 +208,11 @@ class MissionRequestService extends ChangeNotifier {
   ) async {
     final vehicle = VehicleService.instance.byId(vehicleId);
     if (vehicle == null) return 'Véhicule introuvable';
+    if (_processing) return 'Un traitement est déjà en cours.';
+    _processing = true;
+    _version++;
     try {
-      await Api.call(
+      final result = await Api.call(
         '/smc/decision',
         method: 'POST',
         body: {
@@ -184,22 +223,23 @@ class MissionRequestService extends ChangeNotifier {
           'retour': Api.date(retour),
         },
       );
+      AssignmentService.instance.createFor(missions, vehicle, aller, retour, combined);
+      for (final m in missions) {
+        _replace(m.copyWith(
+          status: SmcMissionStatus.affectee,
+          groupeId: result['groupe_id'],
+          vehicleLabel: '${vehicle.matricule} — ${vehicle.marque}',
+          affectationDebut: aller, affectationFin: retour,
+        ));
+      }
+      VehicleService.instance.markInMission(vehicle.id);
+      notifyListeners();
     } catch (e) {
       return e.toString();
+    } finally {
+      _processing = false;
     }
-
-    AssignmentService.instance.createFor(
-      missions,
-      vehicle,
-      aller,
-      retour,
-      combined,
-    );
-    for (final m in missions) {
-      _replace(m.copyWith(status: SmcMissionStatus.affectee));
-    }
-    VehicleService.instance.markInMission(vehicle.id);
-    notifyListeners();
+    try { await refresh(); } catch (_) {}
     return null;
   }
 }

@@ -11,6 +11,7 @@ class AdminLeave {
   final DateTime dateDebut;
   final DateTime dateFin;
   final RequestStatus status;
+  final String? motifRefus;
 
   const AdminLeave({
     required this.matricule,
@@ -21,6 +22,7 @@ class AdminLeave {
     required this.dateDebut,
     required this.dateFin,
     required this.status,
+    this.motifRefus,
   });
 
   // Nombre de jours (début et fin inclus).

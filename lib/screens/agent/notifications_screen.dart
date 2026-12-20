@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../models/app_notification.dart';
 import '../../services/notification_service.dart';
+import '../../services/request_service.dart';
+import 'request_detail_screen.dart';
 import '../../widgets/agent/notification_tile.dart';
 
 // Page "Notifications" : la liste des alertes de l'agent.
@@ -18,6 +20,18 @@ class NotificationsScreen extends StatelessWidget {
           context,
         ).showSnackBar(SnackBar(content: Text(e.toString())));
       }
+    }
+  }
+
+  Future<void> _open(BuildContext context, AppNotification notification) async {
+    await _read(context, notification.id);
+    if (notification.demandeId == null || !context.mounted) return;
+    try { await RequestService.refresh(); } catch (_) {}
+    if (!context.mounted) return;
+    final item = RequestService.requests.value
+        .where((r) => r.id == notification.demandeId).firstOrNull;
+    if (item != null) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => RequestDetailScreen(item: item)));
     }
   }
 
@@ -65,7 +79,7 @@ class NotificationsScreen extends StatelessWidget {
             for (final n in list)
               NotificationTile(
                 notification: n,
-                onTap: () => _read(context, n.id),
+                onTap: () => _open(context, n),
               ),
           ],
         );

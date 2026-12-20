@@ -43,6 +43,7 @@ class LeaveCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           InfoGrid(items: [
+            InfoItem('Suivi global', leave.suiviGlobal),
             InfoItem('Type de congé', leave.typeConge),
             InfoItem('Nombre de jours', '${leave.nombreJours} jours'),
             InfoItem('Date début', fmtDate(leave.dateDebut)),
