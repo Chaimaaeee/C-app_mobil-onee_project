@@ -68,6 +68,7 @@ class _ManagerLeavesScreenState extends State<ManagerLeavesScreen> {
           InfoItem('Matricule', l.matricule),
           InfoItem('Situation', l.situation),
           InfoItem('Date de demande', fmtDateTime(l.dateDemande)),
+          InfoItem('Suivi global', l.suiviGlobal),
         ]),
         DetailSection('Détails du congé', [
           InfoItem('Type de congé', l.typeConge),

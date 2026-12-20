@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/smc/smc_page.dart';
 import '../../services/smc/mission_request_service.dart';
+import '../../services/refresh_loop.dart';
 import '../../widgets/logout_action.dart'; // TON fichier de déconnexion (confirmAndLogout) : adapte ce chemin si besoin
 import '../../widgets/smc/smc_bottom_nav_bar.dart';
 import '../../widgets/smc/smc_top_bar.dart';
@@ -28,6 +29,18 @@ class _SmcMainScreenState extends State<SmcMainScreen> {
     SmcAssignmentsScreen(),
   ];
 
+  late final _refresh = RefreshLoop(MissionRequestService.instance.refresh);
+  @override
+  void initState() {
+    super.initState();
+    _refresh.refresh();
+  }
+  @override
+  void dispose() {
+    _refresh.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -46,7 +59,10 @@ class _SmcMainScreenState extends State<SmcMainScreen> {
         builder: (context, _) => SmcBottomNav(
           currentIndex: _index,
           pendingCount: MissionRequestService.instance.pendingMissionsCount,
-          onTap: (i) => setState(() => _index = i),
+          onTap: (i) {
+            setState(() => _index = i);
+            _refresh.refresh();
+          },
         ),
       ),
     );

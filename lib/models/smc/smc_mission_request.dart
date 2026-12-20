@@ -4,7 +4,7 @@ import '../../utils/manager_format.dart';
 enum SmcMissionStatus { enAttente, affectee, refusee }
 
 // Filtres de la page : Toutes, En attente, Affectées.
-enum SmcMissionFilter { toutes, enAttente, affectees }
+enum SmcMissionFilter { toutes, enAttente, affectees, refusees }
 
 extension SmcMissionStatusText on SmcMissionStatus {
   String get label {
@@ -12,7 +12,7 @@ extension SmcMissionStatusText on SmcMissionStatus {
       case SmcMissionStatus.enAttente:
         return 'En attente';
       case SmcMissionStatus.affectee:
-        return 'Affectée';
+        return 'Validée';
       case SmcMissionStatus.refusee:
         return 'Refusée';
     }
@@ -27,7 +27,9 @@ extension SmcMissionFilterText on SmcMissionFilter {
       case SmcMissionFilter.enAttente:
         return 'En attente';
       case SmcMissionFilter.affectees:
-        return 'Affectées';
+        return 'Validées';
+      case SmcMissionFilter.refusees:
+        return 'Refusées';
     }
   }
 
@@ -39,6 +41,8 @@ extension SmcMissionFilterText on SmcMissionFilter {
         return s == SmcMissionStatus.enAttente;
       case SmcMissionFilter.affectees:
         return s == SmcMissionStatus.affectee;
+      case SmcMissionFilter.refusees:
+        return s == SmcMissionStatus.refusee;
     }
   }
 }
@@ -55,6 +59,10 @@ class SmcMissionRequest {
   final String observations;
   final SmcMissionStatus status;
   final String? motifRefus;
+  final String? groupeId;
+  final String? vehicleLabel;
+  final DateTime? affectationDebut;
+  final DateTime? affectationFin;
 
   const SmcMissionRequest({
     required this.id,
@@ -67,11 +75,15 @@ class SmcMissionRequest {
     required this.observations,
     this.status = SmcMissionStatus.enAttente,
     this.motifRefus,
+    this.groupeId,
+    this.vehicleLabel,
+    this.affectationDebut,
+    this.affectationFin,
   });
 
   String get initials => initialsOf(agentName);
 
-  SmcMissionRequest copyWith({SmcMissionStatus? status, String? motifRefus}) {
+  SmcMissionRequest copyWith({SmcMissionStatus? status, String? motifRefus, String? groupeId, String? vehicleLabel, DateTime? affectationDebut, DateTime? affectationFin}) {
     return SmcMissionRequest(
       id: id,
       agentName: agentName,
@@ -83,6 +95,10 @@ class SmcMissionRequest {
       observations: observations,
       status: status ?? this.status,
       motifRefus: motifRefus ?? this.motifRefus,
+      groupeId: groupeId ?? this.groupeId,
+      vehicleLabel: vehicleLabel ?? this.vehicleLabel,
+      affectationDebut: affectationDebut ?? this.affectationDebut,
+      affectationFin: affectationFin ?? this.affectationFin,
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/manager/manager_page.dart';
 import '../../services/manager_service.dart';
+import '../../services/refresh_loop.dart';
 import '../../widgets/logout_action.dart';
 import '../../widgets/manager/manager_bottom_nav.dart';
 import '../../widgets/manager/manager_top_bar.dart';
@@ -26,10 +27,28 @@ class _ManagerMainScreenState extends State<ManagerMainScreen> {
   static const int _notificationsIndex = 2;
 
   // Les pages, dans le même ordre que managerPages.
-  static const List<Widget> _pages = [
-    ManagerLeavesScreen(),
-    ManagerMissionsScreen(),
-    ManagerNotificationsScreen(),
+  late final _refresh = RefreshLoop(ManagerService.instance.refresh);
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh.refresh();
+  }
+
+  @override
+  void dispose() {
+    _refresh.dispose();
+    super.dispose();
+  }
+
+  List<Widget> get _pages => [
+    const ManagerLeavesScreen(),
+    const ManagerMissionsScreen(),
+    ManagerNotificationsScreen(onOpenRequest: (type) {
+      ManagerService.instance.leaveNotifications();
+      setState(() => _index = type == 'conge' ? 0 : 1);
+      _refresh.refresh();
+    }),
   ];
 
   @override
@@ -69,6 +88,7 @@ class _ManagerMainScreenState extends State<ManagerMainScreen> {
               }
 
               setState(() => _index = i);
+              _refresh.refresh();
             },
           ),
         );

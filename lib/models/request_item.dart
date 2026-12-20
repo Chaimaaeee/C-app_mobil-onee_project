@@ -19,6 +19,7 @@ class RequestItem {
   final String? objet;
   final String? transport;
   final String? affectation;
+  final String? motifRefus;
 
   const RequestItem({
     this.id,
@@ -36,6 +37,7 @@ class RequestItem {
     this.objet,
     this.transport,
     this.affectation,
+    this.motifRefus,
   });
 
   int get jours => dateFin.difference(dateDebut).inDays + 1;

@@ -44,7 +44,7 @@ class VehicleDropdown extends StatelessWidget {
       ).copyWith(errorText: errorText),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<int>(
-          value: value,
+          value: vehicles.any((v) => v.id == value) ? value : null,
           isExpanded: true,
           isDense: true,
           dropdownColor: c.surface,

@@ -4,6 +4,7 @@ enum NotificationType { validee, refusee, recue }
 // Modèle : une notification.
 class AppNotification {
   final int id;
+  final int? demandeId;
   final NotificationType type;
   final String title;
   final String message;
@@ -12,6 +13,7 @@ class AppNotification {
 
   const AppNotification({
     required this.id,
+    this.demandeId,
     required this.type,
     required this.title,
     required this.message,
@@ -23,6 +25,7 @@ class AppNotification {
   AppNotification copyWith({bool? read}) {
     return AppNotification(
       id: id,
+      demandeId: demandeId,
       type: type,
       title: title,
       message: message,

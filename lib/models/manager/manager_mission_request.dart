@@ -22,6 +22,7 @@ class ManagerMissionRequest {
   // La décision (modifiables : le service les change puis prévient l'écran)
   ManagerRequestStatus status;
   String? motifRefus;
+  final String suiviGlobal;
 
   ManagerMissionRequest({
     required this.id,
@@ -40,6 +41,7 @@ class ManagerMissionRequest {
     required this.observations,
     this.status = ManagerRequestStatus.enAttente,
     this.motifRefus,
+    this.suiviGlobal = 'En attente',
   });
 
   String get initials => initialsOf(agentName);

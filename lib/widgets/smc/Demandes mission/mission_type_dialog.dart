@@ -11,7 +11,7 @@ enum MissionType { personnelle, combinee }
 
 // Fenêtre "Choix du type de mission".
 // Renvoie le type choisi, ou null si l'utilisateur annule.
-// combinable = false : l'option "Mission combinée" est grisée.
+// combinable = false : l'option "Regroupement de missions" est grisée.
 Future<MissionType?> showMissionTypeDialog(
   BuildContext context,
   SmcMissionRequest mission, {
@@ -38,7 +38,7 @@ Future<MissionType?> showMissionTypeDialog(
             ]),
             const SizedBox(height: 14),
             _OptionTile(
-              title: 'Mission personnelle',
+              title: 'Mission individuelle',
               subtitle: 'Affecter un véhicule directement à cet employé',
               fond: c.primaryContainer,
               bordure: c.primary,
@@ -49,8 +49,8 @@ Future<MissionType?> showMissionTypeDialog(
             _OptionTile(
               title: 'Mission combinée',
               subtitle: combinable
-                  ? 'Combiner avec d\'autres missions du même trajet'
-                  : 'Aucune autre mission en attente sur ce trajet',
+                  ? 'Combiner avec d\'autres missions du même trajet et de la même semaine'
+                  : 'Aucune autre mission en attente sur ce trajet cette semaine',
               fond: combinable
                   ? toneStyle(ctx, SmcTone.success).fond
                   : c.surface,
