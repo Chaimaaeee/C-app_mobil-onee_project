@@ -13,11 +13,13 @@ import 'notification_colors.dart';
 class ManagerNotificationTile extends StatelessWidget {
   final ManagerNotification notification;
   final bool isNew;
+  final VoidCallback? onTap;
 
   const ManagerNotificationTile({
     super.key,
     required this.notification,
     required this.isNew,
+    this.onTap,
   });
 
   @override
@@ -25,7 +27,9 @@ class ManagerNotificationTile extends StatelessWidget {
     final c = Theme.of(context).colorScheme;
     final n = notification;
 
-    return Container(
+    return InkWell(
+      onTap: onTap,
+      child: Container(
       color: isNew ? c.primaryContainer.withAlpha(90) : c.surface,
       child: IntrinsicHeight(
         child: Row(
@@ -39,6 +43,16 @@ class ManagerNotificationTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
+                      switch (n.type) {
+                        ManagerNotificationType.nouvelleDemande => 'Nouvelle demande',
+                        ManagerNotificationType.validation => 'Validation enregistrée',
+                        ManagerNotificationType.refus => 'Refus enregistré',
+                      },
+                      style: TextStyle(fontWeight: FontWeight.w700, color: c.primary),
+                    ),
+                    if (n.demandeLabel != null) Text('Type : ${n.demandeLabel}'),
+                    if (n.agentName != null) Text('Demandeur : ${n.agentName}'),
+                    Text(
                       n.message,
                       style: TextStyle(
                         fontSize: 13.5,
@@ -47,6 +61,10 @@ class ManagerNotificationTile extends StatelessWidget {
                         color: c.onSurface,
                       ),
                     ),
+                    if (n.demandeId != null) ...[
+                      const SizedBox(height: 4),
+                      Text('Demande #${n.demandeId} · ${n.suivi ?? "Suivi"}', style: TextStyle(color: c.primary, fontSize: 12)),
+                    ],
                     const SizedBox(height: 4),
                     Text(
                       fmtDateTime(n.date),
@@ -58,6 +76,7 @@ class ManagerNotificationTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

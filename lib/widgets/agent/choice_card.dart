@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../agent/app-card.dart';
+import '../agent/app_card.dart';
 
 class ChoiceCard extends StatelessWidget {
   final IconData icon;

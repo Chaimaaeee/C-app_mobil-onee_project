@@ -14,6 +14,8 @@ class AdminMission {
   final String transport; // ex : "Voiture service"
   final String? voiture; // ex : "78124-48 — Dacia" (null = pas de voiture)
   final RequestStatus status;
+  final String? affectation;
+  final String? motifRefus;
 
   const AdminMission({
     required this.matricule,
@@ -26,6 +28,8 @@ class AdminMission {
     required this.dateRetour,
     required this.transport,
     this.voiture,
+    this.affectation,
+    this.motifRefus,
     required this.status,
   });
 }

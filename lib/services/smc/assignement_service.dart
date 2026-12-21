@@ -14,20 +14,11 @@ class AssignmentService extends ChangeNotifier {
 
   int _prochainId = 100;
 
-  final List<VehicleAssignment> _assignments = [
-    VehicleAssignment(
-      id: 1,
-      missionId: 4,
-      agentName: 'Fatima Bourigue',
-      vehicleId: 1,
-      vehicleMatricule: '35690 - 6 - ب',
-      vehicleMarque: 'Renault',
-      objet: 'Visite de suivi',
-      dateAller: DateTime(2026, 7, 13),
-      dateRetour: DateTime(2026, 7, 16),
-    ),
-  ];
-
+  final _assignments = <VehicleAssignment>[];
+  void clear() {
+    _assignments.clear();
+    notifyListeners();
+  }
   // ---------- Lecture ----------
 
   List<VehicleAssignment> get assignments => List.unmodifiable(_assignments);
@@ -45,11 +36,13 @@ class AssignmentService extends ChangeNotifier {
   // qui chevauche la période [aller, retour].
   List<Vehicle> availableVehicles(DateTime aller, DateTime retour) {
     return VehicleService.instance.vehicles.where((v) {
-      final occupe = _assignments.any((a) =>
-          a.vehicleId == v.id &&
-          !a.dateAller.isAfter(retour) &&
-          !a.dateRetour.isBefore(aller));
-      return !occupe;
+      final occupe = _assignments.any(
+        (a) =>
+            a.vehicleId == v.id &&
+            !a.dateAller.isAfter(retour) &&
+            !a.dateRetour.isBefore(aller),
+      );
+      return v.situation == VehicleStatus.disponible && !occupe;
     }).toList();
   }
 
@@ -65,18 +58,20 @@ class AssignmentService extends ChangeNotifier {
     bool combined,
   ) {
     for (final m in missions) {
-      _assignments.add(VehicleAssignment(
-        id: _prochainId++,
-        missionId: m.id,
-        agentName: m.agentName,
-        vehicleId: vehicle.id,
-        vehicleMatricule: vehicle.matricule,
-        vehicleMarque: vehicle.marque,
-        objet: m.objet,
-        dateAller: aller,
-        dateRetour: retour,
-        combined: combined,
-      ));
+      _assignments.add(
+        VehicleAssignment(
+          id: _prochainId++,
+          missionId: m.id,
+          agentName: m.agentName,
+          vehicleId: vehicle.id,
+          vehicleMatricule: vehicle.matricule,
+          vehicleMarque: vehicle.marque,
+          objet: m.objet,
+          dateAller: aller,
+          dateRetour: retour,
+          combined: combined,
+        ),
+      );
     }
     notifyListeners();
   }

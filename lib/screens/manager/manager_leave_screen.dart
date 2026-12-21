@@ -15,11 +15,19 @@ class ManagerLeavesScreen extends StatefulWidget {
   const ManagerLeavesScreen({super.key});
 
   @override
-  State<ManagerLeavesScreen> createState() => _ManagerLeavesScreenState();
+  State<ManagerLeavesScreen> createState() => ManagerLeavesScreenState();
 }
 
-class _ManagerLeavesScreenState extends State<ManagerLeavesScreen> {
+class ManagerLeavesScreenState extends State<ManagerLeavesScreen> {
   ManagerRequestFilter _filter = ManagerRequestFilter.toutes;
+
+  bool openRequest(int id) {
+    final item = ManagerService.instance.leaves.where((r) => r.id == id).firstOrNull;
+    if (item == null) return false;
+    setState(() => _filter = ManagerRequestFilter.toutes);
+    _detail(item);
+    return true;
+  }
 
   void _message(String texte) {
     ScaffoldMessenger.of(context)
@@ -27,15 +35,31 @@ class _ManagerLeavesScreenState extends State<ManagerLeavesScreen> {
       ..showSnackBar(SnackBar(content: Text(texte)));
   }
 
-  void _valider(ManagerLeaveRequest l) {
-    ManagerService.instance.decideLeave(l.id, valider: true);
-    _message('Demande de ${l.agentName} validée.');
+  Future<void> _valider(ManagerLeaveRequest l) async {
+    try {
+      await ManagerService.instance.decideLeave(l.id, valider: true);
+    } catch (e) {
+      if (mounted) _message(e.toString());
+      return;
+    }
+    if (!mounted) return;
+    _message('Demande de ${l.agentName} acceptée.');
   }
 
   Future<void> _refuser(ManagerLeaveRequest l) async {
     final motif = await showRefuseDialog(context, agentNom: l.agentName);
     if (motif == null || !mounted) return;
-    ManagerService.instance.decideLeave(l.id, valider: false, motif: motif);
+    try {
+      await ManagerService.instance.decideLeave(
+        l.id,
+        valider: false,
+        motif: motif,
+      );
+    } catch (e) {
+      if (mounted) _message(e.toString());
+      return;
+    }
+    if (!mounted) return;
     _message('Demande de ${l.agentName} refusée.');
   }
 
@@ -52,6 +76,7 @@ class _ManagerLeavesScreenState extends State<ManagerLeavesScreen> {
           InfoItem('Matricule', l.matricule),
           InfoItem('Situation', l.situation),
           InfoItem('Date de demande', fmtDateTime(l.dateDemande)),
+          InfoItem('Suivi global', l.suiviGlobal),
         ]),
         DetailSection('Détails du congé', [
           InfoItem('Type de congé', l.typeConge),

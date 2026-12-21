@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/request_item.dart';
 import '../../utils/format_utils.dart';
-import '../agent/app-card.dart';
+import '../agent/app_card.dart';
 import '../../widgets/agent/status_badge.dart';
 
 // Widget : une ligne de la liste des demandes (titre, dates, statut).
@@ -33,6 +33,8 @@ class RequestTile extends StatelessWidget {
                     '${formatDate(item.dateDebut)} → ${formatDate(item.dateFin)} · ${item.jours} j',
                     style: TextStyle(
                         fontSize: 12, color: colors.onSurfaceVariant)),
+                if (item.affectation != null)
+                  Text(item.affectation!, style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
               ],
             ),
           ),

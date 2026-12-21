@@ -19,11 +19,12 @@ class ManagerLeaveRequest {
   final String? remplacant;
   final String? telephone;
   final String? adresse;
-  final int soldeDisponible; // en jours
+  final num soldeDisponible; // en jours
   final String motif;
   // La décision (modifiables : le service les change puis prévient l'écran)
   ManagerRequestStatus status;
   String? motifRefus;
+  final String suiviGlobal;
 
   ManagerLeaveRequest({
     required this.id,
@@ -44,6 +45,7 @@ class ManagerLeaveRequest {
     required this.motif,
     this.status = ManagerRequestStatus.enAttente,
     this.motifRefus,
+    this.suiviGlobal = 'En attente',
   });
 
   // Calculés : ils ne peuvent plus contredire le nom ou les dates.

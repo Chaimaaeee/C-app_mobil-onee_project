@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -11,8 +10,6 @@ import 'user_service.dart';
 class StructureService {
   static final ValueNotifier<List<Division>> divisions =
       ValueNotifier<List<Division>>([]);
-
-  static const String _nonApplicable = '—';
 
   // En-têtes communs aux requêtes protégées.
   static Map<String, String> get _headers {
@@ -37,11 +34,8 @@ class StructureService {
       throw Exception('Réponse invalide du serveur.');
     }
 
-    if (response.statusCode < 200 ||
-        response.statusCode >= 300) {
-      throw Exception(
-        data['message'] ?? 'Une erreur est survenue.',
-      );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(data['message'] ?? 'Une erreur est survenue.');
     }
 
     return data;
@@ -53,9 +47,7 @@ class StructureService {
       divisions.value.map((d) => d.nom).toList();
 
   static List<String> servicesOf(String divisionNom) {
-    final result = divisions.value.where(
-      (d) => d.nom == divisionNom,
-    );
+    final result = divisions.value.where((d) => d.nom == divisionNom);
 
     if (result.isEmpty) return [];
 
@@ -102,9 +94,7 @@ class StructureService {
     final List<dynamic> result = data['divisions'] ?? [];
 
     divisions.value = result.map((item) {
-      return Division.fromJson(
-        Map<String, dynamic>.from(item as Map),
-      );
+      return Division.fromJson(Map<String, dynamic>.from(item as Map));
     }).toList();
   }
 
@@ -113,9 +103,7 @@ class StructureService {
     final n = nom.trim().toLowerCase();
 
     return divisions.value.any(
-      (d) =>
-          d.nom.trim().toLowerCase() == n &&
-          d.nom != except,
+      (d) => d.nom.trim().toLowerCase() == n && d.nom != except,
     );
   }
 
@@ -125,9 +113,7 @@ class StructureService {
 
     return divisions.value.any(
       (d) => d.services.any(
-        (s) =>
-            s.nom.trim().toLowerCase() == n &&
-            s.nom != except,
+        (s) => s.nom.trim().toLowerCase() == n && s.nom != except,
       ),
     );
   }
@@ -174,9 +160,7 @@ class StructureService {
     final response = await http.post(
       Uri.parse('${AuthService.baseUrl}/divisions'),
       headers: _headers,
-      body: jsonEncode({
-        'nom_division': nom.trim(),
-      }),
+      body: jsonEncode({'nom_division': nom.trim()}),
     );
 
     _decode(response);
@@ -191,9 +175,7 @@ class StructureService {
     final response = await http.put(
       Uri.parse('${AuthService.baseUrl}/divisions/$id'),
       headers: _headers,
-      body: jsonEncode({
-        'nom_division': nouveau.trim(),
-      }),
+      body: jsonEncode({'nom_division': nouveau.trim()}),
     );
 
     _decode(response);
@@ -203,27 +185,19 @@ class StructureService {
     await loadDivisions();
   }
 
-  static Future<void> deleteDivision(
-    int id,
-    String nom,
-  ) async {
+  static Future<void> deleteDivision(int id, String nom) async {
     final response = await http.delete(
       Uri.parse('${AuthService.baseUrl}/divisions/$id'),
       headers: _headers,
     );
 
     _decode(response);
-    divisions.value = divisions.value
-        .where((d) => d.id != id)
-        .toList();
+    divisions.value = divisions.value.where((d) => d.id != id).toList();
   }
 
   // ---------- Services ----------
 
-  static Future<void> addService(
-    String divisionNom,
-    String serviceNom,
-  ) async {
+  static Future<void> addService(String divisionNom, String serviceNom) async {
     final division = divisionByName(divisionNom);
 
     if (division == null) {
@@ -266,18 +240,12 @@ class StructureService {
 
     _decode(response);
 
-    UserService.renameService(
-      ancien,
-      nouveau.trim(),
-      divisionNom,
-    );
+    UserService.renameService(ancien, nouveau.trim(), divisionNom);
 
     await loadDivisions();
   }
 
-  static Future<void> deleteService(
-    int serviceId,
-  ) async {
+  static Future<void> deleteService(int serviceId) async {
     final response = await http.delete(
       Uri.parse('${AuthService.baseUrl}/services/$serviceId'),
       headers: _headers,

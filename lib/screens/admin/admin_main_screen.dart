@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 
 import '../../models/admin_page.dart';
+import '../../services/refresh_loop.dart';
+import '../../services/validated_request_service.dart';
 import '../../widgets/logout_action.dart';
 import '../../widgets/admin/admin_bottom_nav.dart';
 import '../../widgets/admin/admin_top_bar.dart';
@@ -28,6 +30,20 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     AdminRequestsScreen(),
   ];
 
+  late final _refresh = RefreshLoop(AdminRequestService.refresh);
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh.refresh();
+  }
+
+  @override
+  void dispose() {
+    _refresh.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -40,7 +56,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
 
       bottomNavigationBar: AdminBottomNav(
         selectedIndex: _currentIndex,
-        onSelected: (index) => setState(() => _currentIndex = index),
+        onSelected: (index) {
+          setState(() => _currentIndex = index);
+          if (index == 2) _refresh.refresh();
+        },
       ),
     );
   }

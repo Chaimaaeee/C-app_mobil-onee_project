@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../models/app_user.dart';
@@ -7,11 +6,11 @@ import '../../services/user_service.dart';
 import '../../services/structure_service.dart';
 
 class AdminUserFormScreen extends StatefulWidget {
-  const AdminUserFormScreen({super.key});
+  final AppUser? user;
+  const AdminUserFormScreen({super.key, this.user});
 
   @override
-  State<AdminUserFormScreen> createState() =>
-      _AdminUserFormScreenState();
+  State<AdminUserFormScreen> createState() => _AdminUserFormScreenState();
 }
 
 class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
@@ -22,6 +21,10 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
   final _prenomController = TextEditingController();
   final _soldeController = TextEditingController();
   final _telephoneController = TextEditingController();
+  final _adresseController = TextEditingController();
+  final _directionController = TextEditingController();
+  bool _hidePersonalPassword = true;
+  bool _hideGestionPassword = true;
 
   final _emailPersonnelController = TextEditingController();
   final _passwordPersonnelController = TextEditingController();
@@ -39,20 +42,32 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
 
   bool _loadingStructure = true;
   bool _loadingResponsables = false;
+  int _responsablesRequest = 0;
   bool _saving = false;
 
   String? _errorStructure;
 
-  static const List<String> _situations = [
-    'Célibataire',
-    'Marié(e)',
-    'Divorcé(e)',
-    'Veuf(ve)',
-  ];
+  static const _situations = ['Titulaire', 'Stagiaire'];
 
   @override
   void initState() {
     super.initState();
+    final user = widget.user;
+    if (user != null) {
+      _matriculeController.text = user.matricule;
+      _nomController.text = user.nom;
+      _prenomController.text = user.prenom;
+      _telephoneController.text = user.telephone;
+      _adresseController.text = user.adresse;
+      _directionController.text = user.direction;
+      _soldeController.text = user.soldeConge.toString();
+      _emailPersonnelController.text = user.email;
+      _emailGestionController.text = user.emailResponsable ?? '';
+      _role = user.role;
+      _situation = _situations
+          .where((v) => v.toLowerCase() == user.situation.trim().toLowerCase())
+          .firstOrNull;
+    }
     _loadStructure();
   }
 
@@ -63,6 +78,8 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
     _prenomController.dispose();
     _soldeController.dispose();
     _telephoneController.dispose();
+    _adresseController.dispose();
+    _directionController.dispose();
     _emailPersonnelController.dispose();
     _passwordPersonnelController.dispose();
     _emailGestionController.dispose();
@@ -73,8 +90,12 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
   // Règles d'affichage selon le rôle.
   bool get _isDirector => _role == UserRole.directeur;
 
-  bool get _needsDivision =>
-      _role != null && !_isDirector;
+  bool get _needsDivision => _role != null && !_isDirector;
+
+  // Les champs restent visibles même avant le choix du rôle.
+  bool get _canSelectDivision => !_isDirector;
+  bool get _canSelectService =>
+      !_isDirector && _role != UserRole.chefDivision;
 
   bool get _needsService =>
       _role == UserRole.agent ||
@@ -90,8 +111,6 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
       _role == UserRole.directeur ||
       _role == UserRole.smc ||
       _role == UserRole.admin;
-
- 
 
   // Retrouver l'identifiant de la division sélectionnée.
   int? get _divisionId {
@@ -112,8 +131,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
 
     for (final division in StructureService.divisions.value) {
       for (final service in division.services) {
-        if (service.nom == _service &&
-            division.nom == _division) {
+        if (service.nom == _service && division.nom == _division) {
           return service.id;
         }
       }
@@ -136,9 +154,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
   }
 
   List<String> get _divisionNames =>
-      StructureService.divisions.value
-          .map((division) => division.nom)
-          .toList();
+      StructureService.divisions.value.map((division) => division.nom).toList();
 
   Future<void> _loadStructure() async {
     try {
@@ -146,6 +162,21 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
 
       if (!mounted) return;
 
+      final user = widget.user;
+      if (user != null) {
+        final division = StructureService.divisions.value
+            .where((d) => d.id == user.divisionId)
+            .firstOrNull;
+        _division = _canSelectDivision ? division?.nom : null;
+        _service = _canSelectService
+            ? division?.services
+                .where((s) => s.id == user.serviceId)
+                .firstOrNull
+                ?.nom
+            : null;
+        await _loadResponsables(initialId: user.responsableId);
+        if (!mounted) return;
+      }
       setState(() {
         _loadingStructure = false;
         _errorStructure = null;
@@ -161,38 +192,20 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
   }
 
   // Charger les responsables selon le rôle et la structure.
-  Future<void> _loadResponsables() async {
-    if (_role == null || _isDirector) {
-      setState(() {
-        _responsables = [];
-        _responsableId = null;
-      });
-      return;
-    }
+  Future<void> _loadResponsables({int? initialId}) async {
+    final request = ++_responsablesRequest;
+    final role = _role;
+    final divisionId = _divisionId;
+    final serviceId = _serviceId;
 
-    // Les rôles suivants nécessitent une division et un service.
-    if (_needsService &&
-        (_divisionId == null || _serviceId == null)) {
+    if (role == null ||
+        _isDirector ||
+        (_needsDivision && divisionId == null) ||
+        (_needsService && serviceId == null)) {
       setState(() {
         _responsables = [];
         _responsableId = null;
-      });
-      return;
-    }
-
-    // Le chef de service nécessite uniquement une division.
-    if (_role == UserRole.chefService && _divisionId == null) {
-      setState(() {
-        _responsables = [];
-        _responsableId = null;
-      });
-      return;
-    }
-
-    if (_role == UserRole.chefDivision && _divisionId == null) {
-      setState(() {
-        _responsables = [];
-        _responsableId = null;
+        _loadingResponsables = false;
       });
       return;
     }
@@ -205,19 +218,25 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
 
     try {
       final result = await UserService.fetchResponsables(
-        role: _role!,
-        divisionId: _divisionId,
-        serviceId: _serviceId,
+        role: role,
+        divisionId: divisionId,
+        serviceId: serviceId,
       );
 
-      if (!mounted) return;
+      // Ignorer une réponse si l'affectation a changé entre-temps.
+      if (!mounted || request != _responsablesRequest) return;
 
       setState(() {
-        _responsables = result;
+        _responsables = result
+            .where((r) => r.agentId != null && r.agentId != widget.user?.agentId)
+            .toList();
+        if (_responsables.any((r) => r.agentId == initialId)) {
+          _responsableId = initialId;
+        }
         _loadingResponsables = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != _responsablesRequest) return;
 
       setState(() {
         _loadingResponsables = false;
@@ -233,11 +252,10 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
   void _onRoleChanged(UserRole? role) {
     setState(() {
       _role = role;
-      _division = null;
-      _service = null;
+      if (!_canSelectDivision) _division = null;
+      if (!_canSelectService) _service = null;
       _responsableId = null;
       _responsables = [];
-      _situation ??= _situations.first;
     });
 
     _loadResponsables();
@@ -278,8 +296,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
 
     final email = value.trim();
 
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-        .hasMatch(email)) {
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       return 'Adresse e-mail invalide.';
     }
 
@@ -360,6 +377,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
 
     try {
       final user = UserService.createUser(
+        agentId: widget.user?.agentId,
         matricule: _matriculeController.text.trim(),
         nom: _nomController.text.trim(),
         prenom: _prenomController.text.trim(),
@@ -367,11 +385,11 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
         division: _division,
         service: _service,
         responsable: selectedResponsible?.nomComplet ?? '—',
-        situation: _situation ?? '—',
-        soldeConge: _isDirector
-            ? 0
-            : int.parse(_soldeController.text.trim()),
+        situation: _situation!,
+        soldeConge: _isDirector ? 0 : int.parse(_soldeController.text.trim()),
         telephone: _telephoneController.text.trim(),
+        adresse: _adresseController.text.trim(),
+        direction: _directionController.text.trim(),
         emailPersonnel: _hasPersonalAccount
             ? _emailPersonnelController.text.trim()
             : '',
@@ -383,26 +401,28 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
         responsableId: _responsableId,
       );
 
-      await UserService.add(
-        user,
-        passwordPersonnel: _hasPersonalAccount
-            ? _passwordPersonnelController.text
-            : '',
-        passwordResponsable: _hasGestionAccount
-            ? _passwordGestionController.text
-            : null,
-      );
-
-      if (!mounted) return;
-
-      Navigator.pop(context, true);
+      if (widget.user != null) {
+        await UserService.update(
+          user,
+          passwordPersonnel: _passwordPersonnelController.text,
+          passwordResponsable: _passwordGestionController.text,
+        );
+      } else {
+        await UserService.add(
+          user,
+          passwordPersonnel: _hasPersonalAccount
+              ? _passwordPersonnelController.text
+              : '',
+          passwordResponsable: _hasGestionAccount
+              ? _passwordGestionController.text
+              : null,
+        );
+      }
+      if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
 
-      _showMessage(
-        'Erreur lors de la création : $e',
-        isError: true,
-      );
+      _showMessage('Erreur lors de l’enregistrement : $e', isError: true);
     } finally {
       if (mounted) {
         setState(() {
@@ -418,8 +438,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor:
-            isError ? Theme.of(context).colorScheme.error : null,
+        backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
       ),
     );
   }
@@ -431,15 +450,19 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
     String? Function(String?)? validator,
     TextInputType keyboardType = TextInputType.text,
     bool obscureText = false,
+    Widget? suffixIcon,
+    bool readOnly = false,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
       obscureText: obscureText,
+      readOnly: readOnly,
       validator: validator,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
+        suffixIcon: suffixIcon,
         border: const OutlineInputBorder(),
       ),
     );
@@ -454,10 +477,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
           const SizedBox(width: 8),
           Text(
             title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
         ],
       ),
@@ -470,6 +490,11 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
     required TextEditingController emailController,
     required TextEditingController passwordController,
   }) {
+    final isPersonal = passwordController == _passwordPersonnelController;
+    final hidden = isPersonal ? _hidePersonalPassword : _hideGestionPassword;
+    final existing = passwordController == _passwordPersonnelController
+        ? widget.user?.email.isNotEmpty == true
+        : widget.user?.emailResponsable?.isNotEmpty == true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -482,10 +507,25 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
         ),
         const SizedBox(height: 12),
         _buildTextField(
-          label: 'Mot de passe',
+          label: existing
+              ? 'Nouveau mot de passe (facultatif)'
+              : 'Mot de passe',
           controller: passwordController,
-          obscureText: true,
-          validator: _passwordValidator,
+          obscureText: hidden,
+          suffixIcon: IconButton(
+            tooltip: hidden ? 'Afficher le mot de passe' : 'Masquer le mot de passe',
+            icon: Icon(hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+            onPressed: () => setState(() {
+              if (isPersonal) {
+                _hidePersonalPassword = !_hidePersonalPassword;
+              } else {
+                _hideGestionPassword = !_hideGestionPassword;
+              }
+            }),
+          ),
+          validator: (v) => existing && (v == null || v.isEmpty)
+              ? null
+              : _passwordValidator(v),
         ),
       ],
     );
@@ -497,14 +537,26 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
 
     if (_loadingStructure) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Ajouter un utilisateur')),
+        appBar: AppBar(
+          title: Text(
+            widget.user == null
+                ? 'Ajouter un utilisateur'
+                : 'Modifier l’utilisateur',
+          ),
+        ),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     if (_errorStructure != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Ajouter un utilisateur')),
+        appBar: AppBar(
+          title: Text(
+            widget.user == null
+                ? 'Ajouter un utilisateur'
+                : 'Modifier l’utilisateur',
+          ),
+        ),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -544,7 +596,11 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ajouter un utilisateur'),
+        title: Text(
+          widget.user == null
+              ? 'Ajouter un utilisateur'
+              : 'Modifier l’utilisateur',
+        ),
       ),
       body: Form(
         key: _formKey,
@@ -586,6 +642,35 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
               keyboardType: TextInputType.phone,
             ),
 
+            const SizedBox(height: 12),
+            _buildTextField(
+              label: 'Adresse',
+              controller: _adresseController,
+              keyboardType: TextInputType.streetAddress,
+              validator: (value) => (value?.length ?? 0) > 255 ? 'Maximum 255 caractères.' : null,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _situation,
+              decoration: const InputDecoration(
+                labelText: 'Situation',
+                border: OutlineInputBorder(),
+              ),
+              validator: (value) =>
+                  value == null ? "Choisissez une situation" : null,
+              items: _situations.map((situation) {
+                return DropdownMenuItem(
+                  value: situation,
+                  child: Text(situation),
+                );
+              }).toList(),
+              onChanged: (value) {
+                setState(() {
+                  _situation = value;
+                });
+              },
+            ),
+
             const SizedBox(height: 20),
 
             _buildSectionTitle(
@@ -593,8 +678,15 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
               Icons.account_tree_outlined,
             ),
 
+            _buildTextField(
+              label: 'Direction',
+              controller: _directionController,
+              validator: (value) => (value?.length ?? 0) > 255 ? 'Maximum 255 caractères.' : null,
+            ),
+            const SizedBox(height: 12),
             DropdownButtonFormField<UserRole>(
-              value: _role,
+              initialValue: _role,
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Rôle',
                 border: OutlineInputBorder(),
@@ -602,7 +694,7 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
               items: UserRole.values.map((role) {
                 return DropdownMenuItem<UserRole>(
                   value: role,
-                  child: Text(role.label),
+                  child: Text(role.label, overflow: TextOverflow.ellipsis),
                 );
               }).toList(),
               validator: (value) =>
@@ -610,75 +702,78 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
               onChanged: _onRoleChanged,
             ),
 
-            if (_needsDivision) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _division,
-                decoration: const InputDecoration(
-                  labelText: 'Division',
-                  border: OutlineInputBorder(),
-                ),
-                items: _divisionNames.map((name) {
-                  return DropdownMenuItem(
-                    value: name,
-                    child: Text(name),
-                  );
-                }).toList(),
-                validator: (value) =>
-                    value == null ? 'Choisissez une division.' : null,
-                onChanged: _onDivisionChanged,
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: ValueKey('division-$_role'),
+              initialValue: _division,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Division',
+                border: const OutlineInputBorder(),
+                helperMaxLines: 2,
+                helperText: !_canSelectDivision
+                    ? 'Non applicable pour ce rôle.'
+                    : _divisionNames.isEmpty
+                        ? 'Aucune division disponible.'
+                        : null,
               ),
-            ],
+              items: _divisionNames.map((name) {
+                return DropdownMenuItem(
+                  value: name,
+                  child: Text(name, overflow: TextOverflow.ellipsis),
+                );
+              }).toList(),
+              validator: (value) =>
+                  _needsDivision && value == null
+                      ? 'Choisissez une division.'
+                      : null,
+              onChanged: _canSelectDivision && _divisionNames.isNotEmpty
+                  ? _onDivisionChanged
+                  : null,
+            ),
 
-            if (_needsService) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _service,
-                decoration: const InputDecoration(
-                  labelText: 'Service',
-                  border: OutlineInputBorder(),
-                ),
-                items: _serviceNames.map((name) {
-                  return DropdownMenuItem(
-                    value: name,
-                    child: Text(name),
-                  );
-                }).toList(),
-                validator: (value) =>
-                    value == null ? 'Choisissez un service.' : null,
-                onChanged: _division == null
-                    ? null
-                    : _onServiceChanged,
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: ValueKey('service-$_role-$_division'),
+              initialValue: _service,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Service',
+                border: const OutlineInputBorder(),
+                helperMaxLines: 2,
+                helperText: !_canSelectService
+                    ? 'Non applicable pour ce rôle.'
+                    : _division == null
+                        ? 'Choisissez d’abord une division.'
+                        : _serviceNames.isEmpty
+                            ? 'Aucun service disponible dans cette division.'
+                            : null,
               ),
-            ],
-
-            if (_role != null && !_isDirector) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _situation,
-                decoration: const InputDecoration(
-                  labelText: 'Situation familiale',
-                  border: OutlineInputBorder(),
-                ),
-                items: _situations.map((situation) {
-                  return DropdownMenuItem(
-                    value: situation,
-                    child: Text(situation),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _situation = value;
-                  });
-                },
-              ),
-            ],
+              items: _serviceNames.map((name) {
+                return DropdownMenuItem(
+                  value: name,
+                  child: Text(name, overflow: TextOverflow.ellipsis),
+                );
+              }).toList(),
+              validator: (value) =>
+                  _needsService && value == null
+                      ? 'Choisissez un service.'
+                      : null,
+              onChanged: _canSelectService &&
+                      _division != null &&
+                      _serviceNames.isNotEmpty
+                  ? _onServiceChanged
+                  : null,
+            ),
 
             if (_role != null && !_isDirector) ...[
               const SizedBox(height: 12),
               _buildTextField(
                 label: 'Solde annuel de congé',
                 controller: _soldeController,
+                readOnly:
+                    widget.user != null &&
+                    widget.user!.role != UserRole.directeur,
                 keyboardType: TextInputType.number,
                 validator: _soldeValidator,
               ),
@@ -687,7 +782,11 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
             if (_role != null && !_isDirector) ...[
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
-                value: _responsableId,
+                key: ValueKey(
+                  'responsable-$_responsablesRequest-$_loadingResponsables',
+                ),
+                initialValue: _responsableId,
+                isExpanded: true,
                 decoration: InputDecoration(
                   labelText: 'Responsable hiérarchique',
                   border: const OutlineInputBorder(),
@@ -698,11 +797,13 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
                 items: _responsables.map((responsable) {
                   return DropdownMenuItem<int>(
                     value: responsable.agentId,
-                    child: Text(responsable.nomComplet),
+                    child: Text(
+                      responsable.nomComplet,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   );
                 }).toList(),
-                onChanged: _loadingResponsables ||
-                        _responsables.isEmpty
+                onChanged: _loadingResponsables || _responsables.isEmpty
                     ? null
                     : (value) {
                         setState(() {
@@ -717,16 +818,12 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
                   return null;
                 },
               ),
-              if (!_loadingResponsables &&
-                  _responsables.isEmpty)
+              if (!_loadingResponsables && _responsables.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     'Aucun responsable disponible pour cette affectation.',
-                    style: TextStyle(
-                      color: colors.error,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: colors.error, fontSize: 12),
                   ),
                 ),
             ],
@@ -761,14 +858,10 @@ class _AdminUserFormScreenState extends State<AdminUserFormScreen> {
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.save),
-              label: Text(
-                _saving ? 'Enregistrement...' : 'Enregistrer',
-              ),
+              label: Text(_saving ? 'Enregistrement...' : 'Enregistrer'),
             ),
 
             const SizedBox(height: 20),

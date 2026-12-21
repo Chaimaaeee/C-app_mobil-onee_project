@@ -15,11 +15,19 @@ class ManagerMissionsScreen extends StatefulWidget {
   const ManagerMissionsScreen({super.key});
 
   @override
-  State<ManagerMissionsScreen> createState() => _ManagerMissionsScreenState();
+  State<ManagerMissionsScreen> createState() => ManagerMissionsScreenState();
 }
 
-class _ManagerMissionsScreenState extends State<ManagerMissionsScreen> {
+class ManagerMissionsScreenState extends State<ManagerMissionsScreen> {
   ManagerRequestFilter _filter = ManagerRequestFilter.toutes;
+
+  bool openRequest(int id) {
+    final item = ManagerService.instance.missions.where((r) => r.id == id).firstOrNull;
+    if (item == null) return false;
+    setState(() => _filter = ManagerRequestFilter.toutes);
+    _detail(item);
+    return true;
+  }
 
   void _message(String texte) {
     ScaffoldMessenger.of(context)
@@ -27,15 +35,31 @@ class _ManagerMissionsScreenState extends State<ManagerMissionsScreen> {
       ..showSnackBar(SnackBar(content: Text(texte)));
   }
 
-  void _valider(ManagerMissionRequest m) {
-    ManagerService.instance.decideMission(m.id, valider: true);
-    _message('Demande de ${m.agentName} validée.');
+  Future<void> _valider(ManagerMissionRequest m) async {
+    try {
+      await ManagerService.instance.decideMission(m.id, valider: true);
+    } catch (e) {
+      if (mounted) _message(e.toString());
+      return;
+    }
+    if (!mounted) return;
+    _message('Demande de ${m.agentName} acceptée.');
   }
 
   Future<void> _refuser(ManagerMissionRequest m) async {
     final motif = await showRefuseDialog(context, agentNom: m.agentName);
     if (motif == null || !mounted) return;
-    ManagerService.instance.decideMission(m.id, valider: false, motif: motif);
+    try {
+      await ManagerService.instance.decideMission(
+        m.id,
+        valider: false,
+        motif: motif,
+      );
+    } catch (e) {
+      if (mounted) _message(e.toString());
+      return;
+    }
+    if (!mounted) return;
     _message('Demande de ${m.agentName} refusée.');
   }
 
@@ -52,6 +76,7 @@ class _ManagerMissionsScreenState extends State<ManagerMissionsScreen> {
           InfoItem('Matricule', m.matricule),
           InfoItem('Situation', m.situation),
           InfoItem('Date de demande', fmtDateTime(m.dateDemande)),
+          InfoItem('Suivi global', m.suiviGlobal),
         ]),
         DetailSection('Détails de la mission', [
           InfoItem('Objet', m.objet),

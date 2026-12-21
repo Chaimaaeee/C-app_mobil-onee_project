@@ -20,6 +20,8 @@ class AppUser {
   final String situation;
   final int soldeConge;
   final String telephone;
+  final String adresse;
+  final String direction;
 
   final String email;
   final String? emailResponsable;
@@ -39,6 +41,8 @@ class AppUser {
     required this.situation,
     required this.soldeConge,
     required this.telephone,
+    this.adresse = '',
+    this.direction = '',
     required this.email,
     this.emailResponsable,
   });
@@ -95,6 +99,8 @@ class AppUser {
       situation: situation,
       soldeConge: soldeConge,
       telephone: telephone,
+      adresse: adresse,
+      direction: direction,
       email: email,
       emailResponsable: emailResponsable,
     );

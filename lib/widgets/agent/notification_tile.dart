@@ -82,6 +82,8 @@ class NotificationTile extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
+                      if (notification.demandeType != null)
+                        Text('Type : ${notification.demandeType}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colors.primary)),
                       Text(notification.message,
                           style: TextStyle(
                               fontSize: 13, color: colors.onSurfaceVariant)),

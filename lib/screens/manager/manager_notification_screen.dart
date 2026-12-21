@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../models/manager/manager_notification.dart';
 
 import '../../services/manager_service.dart';
 import '../../widgets/manager/manager_notification_tile.dart';
@@ -9,7 +10,8 @@ import '../../widgets/manager/manager_notification_tile.dart';
 // (voir ManagerService.openNotifications). Celles qui étaient nouvelles
 // ont une couleur de fond différente tant que tu restes sur la page.
 class ManagerNotificationsScreen extends StatelessWidget {
-  const ManagerNotificationsScreen({super.key});
+  final ValueChanged<ManagerNotification>? onOpenRequest;
+  const ManagerNotificationsScreen({super.key, this.onOpenRequest});
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +50,8 @@ class ManagerNotificationsScreen extends StatelessWidget {
                     if (i > 0) Divider(height: 1, thickness: 1, color: c.outline),
                     ManagerNotificationTile(
                       notification: liste[i],
-                      isNew: nouvelles.contains(liste[i].id),
+                      isNew: nouvelles.contains(liste[i].id) || !liste[i].isRead,
+                      onTap: liste[i].demandeType == null ? null : () => onOpenRequest?.call(liste[i]),
                     ),
                   ],
                 ],

@@ -86,6 +86,7 @@ class AdminUserDetailScreen extends StatelessWidget {
             title: 'Poste',
             lines: {
               'Service': user.service,
+              'Direction': user.direction.isEmpty ? '—' : user.direction,
               'Division': user.division,
               'Responsable': user.responsable,
               'Situation': user.situation,
@@ -96,7 +97,7 @@ class AdminUserDetailScreen extends StatelessWidget {
           // ---------- Contact ----------
           InfoSection(
             title: 'Contact',
-            lines: {'Téléphone': user.telephone},
+            lines: {'Téléphone': user.telephone, 'Adresse': user.adresse.isEmpty ? '—' : user.adresse},
           ),
 
           // ---------- Comptes de connexion ----------

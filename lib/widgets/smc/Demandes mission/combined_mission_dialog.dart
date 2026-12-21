@@ -39,12 +39,13 @@ class _CombinedDialogState extends State<_CombinedDialog> {
   late DateTime? _retour = widget.main.dateRetour;
   int? _vehicleId;
   String? _erreur;
+  bool _busy = false;
 
   // Les autres missions cochées.
   List<SmcMissionRequest> get _selection => [
-        for (final m in MissionRequestService.instance.combinableWith(widget.main))
-          if (_cochees.contains(m.id)) m,
-      ];
+    for (final m in MissionRequestService.instance.combinableWith(widget.main))
+      if (_cochees.contains(m.id)) m,
+  ];
 
   // Véhicules libres sur la période choisie.
   List<Vehicle> get _vehicules {
@@ -65,30 +66,44 @@ class _CombinedDialogState extends State<_CombinedDialog> {
     });
   }
 
-  void _affecter() {
-    final erreur = MissionRequestService.instance.assignCombined(
+  Future<void> _affecter() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final erreur = await MissionRequestService.instance.assignCombined(
       main: widget.main,
       others: _selection,
       aller: _aller,
       retour: _retour,
       vehicleId: _vehicleId,
     );
+    if (!mounted) return;
     if (erreur != null) {
-      setState(() => _erreur = erreur);
+      setState(() { _erreur = erreur; _busy = false; });
       return;
     }
     Navigator.pop(context, AssignOutcome.assigned);
   }
 
   Future<void> _refuser() async {
+    if (_busy) return;
+    if (_selection.isEmpty) {
+      setState(() => _erreur = 'Sélectionnez au moins une autre mission.');
+      return;
+    }
     final toutes = [widget.main, ..._selection];
     final motif = await showRefuseDialog(
       context,
       agentNom: toutes.map((m) => m.agentName).join(', '),
     );
     if (motif == null || !mounted) return;
-    MissionRequestService.instance.refuse(toutes, motif);
-    if (mounted) Navigator.pop(context, AssignOutcome.refused);
+    setState(() => _busy = true);
+    final failure = await MissionRequestService.instance.refuse(toutes, motif);
+    if (!mounted) return;
+    if (failure != null) {
+      setState(() { _erreur = failure; _busy = false; });
+      return;
+    }
+    Navigator.pop(context, AssignOutcome.refused);
   }
 
   @override
@@ -118,19 +133,21 @@ class _CombinedDialogState extends State<_CombinedDialog> {
                 border: Border.all(color: c.primary),
               ),
               child: Text.rich(
-                TextSpan(children: [
-                  const TextSpan(text: 'Trajet : '),
-                  TextSpan(
-                    text: main.trajet,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ]),
+                TextSpan(
+                  children: [
+                    const TextSpan(text: 'Trajet : '),
+                    TextSpan(
+                      text: main.trajet,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
                 style: TextStyle(color: c.onPrimaryContainer),
               ),
             ),
             const SizedBox(height: 14),
             Text(
-              'Sélectionnez les missions à combiner :',
+              'Sélectionnez les missions du même trajet et de la même semaine :',
               style: TextStyle(fontSize: 13, color: c.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
@@ -153,6 +170,11 @@ class _CombinedDialogState extends State<_CombinedDialog> {
                   } else {
                     _cochees.remove(m.id);
                   }
+                  final selection = [widget.main, ..._selection];
+                  _aller = selection.map((m) => m.dateAller).reduce((a, b) => a.isBefore(b) ? a : b);
+                  _retour = selection.map((m) => m.dateRetour).reduce((a, b) => a.isAfter(b) ? a : b);
+                  _vehicleId = null;
+                  _erreur = null;
                 }),
               ),
             ],
@@ -184,7 +206,7 @@ class _CombinedDialogState extends State<_CombinedDialog> {
       actionsOverflowButtonSpacing: 8,
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: _busy ? null : () => Navigator.pop(context),
           child: Text('Annuler', style: TextStyle(color: c.onSurfaceVariant)),
         ),
         FilledButton(
@@ -192,7 +214,7 @@ class _CombinedDialogState extends State<_CombinedDialog> {
             backgroundColor: c.error,
             foregroundColor: c.onError,
           ),
-          onPressed: _refuser,
+          onPressed: _busy ? null : _refuser,
           child: const Text('Refuser'),
         ),
         FilledButton(
@@ -200,8 +222,8 @@ class _CombinedDialogState extends State<_CombinedDialog> {
             backgroundColor: c.primary,
             foregroundColor: c.onPrimary,
           ),
-          onPressed: _affecter,
-          child: const Text('Affecter'),
+          onPressed: _busy ? null : _affecter,
+          child: Text(_busy ? 'Traitement...' : 'Valider'),
         ),
       ],
     );
