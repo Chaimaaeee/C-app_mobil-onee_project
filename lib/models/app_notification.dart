@@ -7,6 +7,7 @@ class AppNotification {
   final int? demandeId;
   final NotificationType type;
   final String title;
+  final String? demandeType;
   final String message;
   final DateTime date;
   final bool read; // true = déjà lue
@@ -16,6 +17,7 @@ class AppNotification {
     this.demandeId,
     required this.type,
     required this.title,
+    this.demandeType,
     required this.message,
     required this.date,
     this.read = false,
@@ -28,6 +30,7 @@ class AppNotification {
       demandeId: demandeId,
       type: type,
       title: title,
+      demandeType: demandeType,
       message: message,
       date: date,
       read: read ?? this.read,

@@ -34,7 +34,13 @@ void main() {
         'statut_affectation': 'en_attente',
       },
     };
-    expect(RequestService.effectiveStatus(row), RequestStatus.enAttente);
+    expect(RequestService.effectiveStatus(row), RequestStatus.validee);
+    final pending = RequestService.parse({
+      'id': 1, 'type_demande': 'mission', 'statut_demande': 'validee',
+      'mission': {...row['mission'], 'ville_destination': 'Rabat', 'date_aller': '2027-01-05'},
+    });
+    expect(pending.awaitingSmc, isTrue);
+    expect(pending.hasPdf, isFalse);
     row['mission']['statut_affectation'] = 'affectee';
     expect(RequestService.effectiveStatus(row), RequestStatus.validee);
     row['mission']['statut_affectation'] = 'refusee';

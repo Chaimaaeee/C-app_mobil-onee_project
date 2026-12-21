@@ -43,6 +43,16 @@ class ManagerNotificationTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
+                      switch (n.type) {
+                        ManagerNotificationType.nouvelleDemande => 'Nouvelle demande',
+                        ManagerNotificationType.validation => 'Validation enregistrée',
+                        ManagerNotificationType.refus => 'Refus enregistré',
+                      },
+                      style: TextStyle(fontWeight: FontWeight.w700, color: c.primary),
+                    ),
+                    if (n.demandeLabel != null) Text('Type : ${n.demandeLabel}'),
+                    if (n.agentName != null) Text('Demandeur : ${n.agentName}'),
+                    Text(
                       n.message,
                       style: TextStyle(
                         fontSize: 13.5,

@@ -15,11 +15,19 @@ class ManagerMissionsScreen extends StatefulWidget {
   const ManagerMissionsScreen({super.key});
 
   @override
-  State<ManagerMissionsScreen> createState() => _ManagerMissionsScreenState();
+  State<ManagerMissionsScreen> createState() => ManagerMissionsScreenState();
 }
 
-class _ManagerMissionsScreenState extends State<ManagerMissionsScreen> {
+class ManagerMissionsScreenState extends State<ManagerMissionsScreen> {
   ManagerRequestFilter _filter = ManagerRequestFilter.toutes;
+
+  bool openRequest(int id) {
+    final item = ManagerService.instance.missions.where((r) => r.id == id).firstOrNull;
+    if (item == null) return false;
+    setState(() => _filter = ManagerRequestFilter.toutes);
+    _detail(item);
+    return true;
+  }
 
   void _message(String texte) {
     ScaffoldMessenger.of(context)

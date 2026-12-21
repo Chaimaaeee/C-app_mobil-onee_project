@@ -15,11 +15,19 @@ class ManagerLeavesScreen extends StatefulWidget {
   const ManagerLeavesScreen({super.key});
 
   @override
-  State<ManagerLeavesScreen> createState() => _ManagerLeavesScreenState();
+  State<ManagerLeavesScreen> createState() => ManagerLeavesScreenState();
 }
 
-class _ManagerLeavesScreenState extends State<ManagerLeavesScreen> {
+class ManagerLeavesScreenState extends State<ManagerLeavesScreen> {
   ManagerRequestFilter _filter = ManagerRequestFilter.toutes;
+
+  bool openRequest(int id) {
+    final item = ManagerService.instance.leaves.where((r) => r.id == id).firstOrNull;
+    if (item == null) return false;
+    setState(() => _filter = ManagerRequestFilter.toutes);
+    _detail(item);
+    return true;
+  }
 
   void _message(String texte) {
     ScaffoldMessenger.of(context)

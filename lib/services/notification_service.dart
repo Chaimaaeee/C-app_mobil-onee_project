@@ -3,6 +3,16 @@ import '../models/app_notification.dart';
 import 'api.dart';
 
 class NotificationService {
+  static String? demandeLabel(dynamic demande) {
+    if (demande == null) return null;
+    if (demande['type_demande'] == 'mission') return 'Mission';
+    if (demande['type_demande'] == 'conge') {
+      final type = demande['conge']?['type_conge'];
+      return type == null ? 'Congé' : 'Congé — $type';
+    }
+    return null;
+  }
+
   static final notifications = ValueNotifier<List<AppNotification>>([]);
   static int get unreadCount =>
       notifications.value.where((n) => !n.read).length;
@@ -14,6 +24,7 @@ class NotificationService {
       return AppNotification(
         id: row['id'],
         demandeId: row['demande_id'],
+        demandeType: demandeLabel(row['demande']),
         message: row['message'],
         date: DateTime.parse(row['date_envoi']).toLocal(),
         read: row['est_lue'],
@@ -25,6 +36,8 @@ class NotificationService {
         title: switch (status) {
           'validation' => 'Demande validée',
           'refus' => 'Demande refusée',
+          'soumission' => 'Demande envoyée',
+          'nouvelle_demande' => 'Nouvelle demande',
           _ => 'Notification',
         },
       );

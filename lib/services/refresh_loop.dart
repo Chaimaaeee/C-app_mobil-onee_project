@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 class RefreshLoop with WidgetsBindingObserver {
   RefreshLoop(this.load) {
     WidgetsBinding.instance.addObserver(this);
-    _timer = Timer.periodic(const Duration(seconds: 15), (_) => refresh());
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) => refresh());
   }
 
   final Future<void> Function() load;

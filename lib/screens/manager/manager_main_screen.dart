@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/manager/manager_page.dart';
+import '../../models/manager/manager_notification.dart';
 import '../../services/manager_service.dart';
 import '../../services/refresh_loop.dart';
 import '../../widgets/logout_action.dart';
@@ -41,14 +42,32 @@ class _ManagerMainScreenState extends State<ManagerMainScreen> {
     super.dispose();
   }
 
+  final _leavesKey = GlobalKey<ManagerLeavesScreenState>();
+  final _missionsKey = GlobalKey<ManagerMissionsScreenState>();
+
+  Future<void> _openRequest(ManagerNotification notification) async {
+    final service = ManagerService.instance;
+    await service.markRead(notification.id);
+    try { await service.refresh(); } catch (_) {}
+    if (!mounted) return;
+    service.leaveNotifications();
+    final isLeave = notification.demandeType == 'conge';
+    setState(() => _index = isLeave ? 0 : 1);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final id = notification.demandeId;
+    final opened = id != null && (isLeave
+        ? _leavesKey.currentState?.openRequest(id) == true
+        : _missionsKey.currentState?.openRequest(id) == true);
+    if (!opened) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Demande indisponible.')));
+    }
+  }
+
   List<Widget> get _pages => [
-    const ManagerLeavesScreen(),
-    const ManagerMissionsScreen(),
-    ManagerNotificationsScreen(onOpenRequest: (type) {
-      ManagerService.instance.leaveNotifications();
-      setState(() => _index = type == 'conge' ? 0 : 1);
-      _refresh.refresh();
-    }),
+    ManagerLeavesScreen(key: _leavesKey),
+    ManagerMissionsScreen(key: _missionsKey),
+    ManagerNotificationsScreen(onOpenRequest: _openRequest),
   ];
 
   @override

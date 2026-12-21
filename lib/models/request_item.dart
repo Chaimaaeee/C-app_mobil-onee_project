@@ -20,6 +20,7 @@ class RequestItem {
   final String? transport;
   final String? affectation;
   final String? motifRefus;
+  final bool awaitingSmc;
 
   const RequestItem({
     this.id,
@@ -38,9 +39,10 @@ class RequestItem {
     this.transport,
     this.affectation,
     this.motifRefus,
+    this.awaitingSmc = false,
   });
 
   int get jours => dateFin.difference(dateDebut).inDays + 1;
 
-  bool get hasPdf => id != null && status == RequestStatus.validee;
+  bool get hasPdf => id != null && status == RequestStatus.validee && !awaitingSmc;
 }
