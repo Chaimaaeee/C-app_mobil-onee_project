@@ -20,7 +20,10 @@ class LeaveFormScreen extends StatefulWidget {
 class _LeaveFormScreenState extends State<LeaveFormScreen> {
   // La clé du formulaire sert à vérifier tous les champs d'un coup.
   final _formKey = GlobalKey<FormState>();
-  final _remplacantController = TextEditingController();
+  int? _remplacantId;
+  List<Map<String, dynamic>> _remplacants = [];
+  bool _loadingRemplacants = true;
+  bool _remplacantsError = false;
   final _motifController = TextEditingController();
 
   String? _type;
@@ -29,8 +32,34 @@ class _LeaveFormScreenState extends State<LeaveFormScreen> {
   bool _sending = false;
 
   @override
+  void initState() {
+    super.initState();
+    _loadRemplacants();
+  }
+
+  Future<void> _loadRemplacants() async {
+    setState(() {
+      _loadingRemplacants = true;
+      _remplacantsError = false;
+    });
+    try {
+      final rows = await RequestService.remplacants();
+      if (!mounted) return;
+      setState(() {
+        _remplacants = rows;
+        _loadingRemplacants = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingRemplacants = false;
+        _remplacantsError = true;
+      });
+    }
+  }
+
+  @override
   void dispose() {
-    _remplacantController.dispose();
     _motifController.dispose();
     super.dispose();
   }
@@ -40,7 +69,7 @@ class _LeaveFormScreenState extends State<LeaveFormScreen> {
 
     final request = CongeRequest(
       type: _type!,
-      remplacant: _remplacantController.text.trim(),
+      remplacantId: _remplacantId,
       dateDebut: _debut!,
       dateFin: _fin!,
       motif: _motifController.text.trim(),
@@ -98,13 +127,25 @@ class _LeaveFormScreenState extends State<LeaveFormScreen> {
               ),
               _gap,
 
-              TextFormField(
-                controller: _remplacantController,
+              DropdownButtonFormField<int>(
+                isExpanded: true,
                 decoration: fieldDecoration(
-                  label: 'Remplaçant pendant l\'absence',
-                  hint: 'Matricule du collègue',
+                  label: 'Nom du remplaçant',
+                  hint: _loadingRemplacants ? 'Chargement...' : 'Sélectionner un collègue',
                 ),
+                items: [
+                  const DropdownMenuItem(value: 0, child: Text('Aucun remplaçant')),
+                  for (final a in _remplacants)
+                    DropdownMenuItem<int>(
+                      value: a['id'] as int,
+                      child: Text("${a['prenom']} ${a['nom']}", overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: _loadingRemplacants || _remplacantsError || _sending
+                    ? null : (id) => setState(() => _remplacantId = id == 0 ? null : id),
               ),
+              if (_remplacantsError)
+                TextButton(onPressed: _loadRemplacants, child: const Text('Impossible de charger les collègues. Réessayer')),
               _gap,
 
               DateField(

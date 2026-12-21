@@ -67,7 +67,9 @@ class PdfCard extends StatelessWidget {
     // Message affiché quand le PDF n'est pas disponible.
     final message = item.status == RequestStatus.refusee
         ? 'Demande refusée : aucun PDF n\'est disponible.'
-        : 'Le PDF sera disponible une fois la demande validée.';
+        : item.awaitingSmc
+            ? 'Le PDF sera disponible après la validation du SMC.'
+            : 'Le PDF sera disponible une fois la demande validée.';
 
     return AppCard(
       child: Column(

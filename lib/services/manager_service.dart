@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'api.dart';
 import 'request_service.dart';
+import 'notification_service.dart';
 import '../models/request_item.dart';
 
 import '../models/manager/manager_leave_request.dart';
@@ -105,6 +106,9 @@ class ManagerService extends ChangeNotifier {
           },
           demandeId: n['demande_id'],
           demandeType: n['demande']?['type_demande'],
+          demandeLabel: NotificationService.demandeLabel(n['demande']),
+          agentName: n['demande']?['agent'] == null ? null :
+              "${n['demande']['agent']['prenom']} ${n['demande']['agent']['nom']}",
           suivi: n['demande'] == null ? null : _suivi(Map<String, dynamic>.from(n['demande'])),
           isRead: n['est_lue'],
         ),
@@ -121,8 +125,9 @@ class ManagerService extends ChangeNotifier {
   static String _suivi(Map<String, dynamic> r) {
     if (r['statut_demande'] == 'validee' &&
         r['mission']?['type_transport'] == 'Véhicule de service' &&
-        r['mission']?['statut_affectation'] == 'en_attente') {
-      return 'En attente SMC';
+        r['mission']?['statut_affectation'] != 'affectee' &&
+        r['mission']?['statut_affectation'] != 'refusee') {
+      return 'Validée par le responsable · En attente SMC';
     }
     return switch (RequestService.effectiveStatus(r)) {
       RequestStatus.enAttente => 'En attente',

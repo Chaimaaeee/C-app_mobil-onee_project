@@ -3,6 +3,7 @@ import '../models/conge_request.dart';
 import '../models/mission_request.dart';
 import '../models/request_item.dart';
 import 'api.dart';
+import 'notification_service.dart';
 
 class RequestService {
   static final requests = ValueNotifier<List<RequestItem>>([]);
@@ -32,32 +33,30 @@ class RequestService {
       villeDestination: info['ville_destination'],
       objet: info['objet_mission'],
       transport: info['type_transport'],
+      awaitingSmc: !leave && info['type_transport'] == 'Véhicule de service' &&
+          row['statut_demande'] == 'validee' && info['statut_affectation'] != 'affectee' && info['statut_affectation'] != 'refusee',
       affectation: switch (info['statut_affectation']) {
         'affectee' => "Validée par le SMC · ${vehicle?['matricule'] ?? ''} ${vehicle?['marque'] ?? ''}"
             "${info['affectation_debut'] == null ? '' : ' · Du ${info['affectation_debut']} au ${info['affectation_fin']}'}",
         'refusee' => "Refusée · ${info['motif_affectation'] ?? ''}",
         _ => !leave && info['type_transport'] == 'Véhicule de service' && row['statut_demande'] == 'validee'
-            ? 'En attente de traitement SMC' : null,
+            ? 'Validée par le responsable · En attente SMC' : null,
       },
     );
   }
 
-  // La validation hiérarchique n'est pas la décision finale d'une mission avec véhicule.
+  // Le responsable valide la demande; le SMC décide ensuite de l'affectation.
   static RequestStatus effectiveStatus(Map<String, dynamic> row) {
-    if (row['statut_effectif'] == 'refusee') return RequestStatus.refusee;
-    if (row['statut_effectif'] == 'validee') return RequestStatus.validee;
-    if (row['statut_effectif'] == 'en_attente') return RequestStatus.enAttente;
-    if (row['statut_demande'] == 'refusee') return RequestStatus.refusee;
-    final mission = row['mission'];
-    if (mission != null && mission['type_transport'] == 'Véhicule de service') {
-      if (mission['statut_affectation'] == 'refusee') return RequestStatus.refusee;
-      if (row['statut_demande'] == 'validee' && mission['statut_affectation'] != 'affectee') {
-        return RequestStatus.enAttente;
-      }
+    if (row['statut_demande'] == 'refusee' || row['statut_effectif'] == 'refusee' ||
+        row['mission']?['statut_affectation'] == 'refusee') {
+      return RequestStatus.refusee;
     }
-    return row['statut_demande'] == 'validee'
+    return row['statut_demande'] == 'validee' || row['statut_effectif'] == 'validee'
         ? RequestStatus.validee : RequestStatus.enAttente;
   }
+
+  static Future<List<Map<String, dynamic>>> remplacants() =>
+      Api.list('/demandes/remplacants');
 
   static Future<void> refresh() async {
     final version = ++_version;
@@ -74,6 +73,7 @@ class RequestService {
     _version++;
     final item = parse(row);
     requests.value = [item, ...requests.value.where((r) => r.id != item.id)];
+    try { await NotificationService.refresh(); } catch (_) {}
   }
 
   static Future<void> submitLeave(CongeRequest r) => _submit('conge', {
@@ -82,7 +82,7 @@ class RequestService {
     'date_fin': Api.date(r.dateFin),
     'nbr_de_jours': r.nbJours,
     'motif': r.motif,
-    'remplacant_matricule': r.remplacant,
+    'remplacant_id': r.remplacantId,
   });
   static Future<void> submitMission(MissionRequest r) => _submit('mission', {
     'objet_mission': r.objet,

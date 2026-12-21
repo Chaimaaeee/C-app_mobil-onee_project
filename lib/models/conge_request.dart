@@ -3,14 +3,14 @@ const List<String> leaveTypes = ['Annuel', 'Maladie', 'Exceptionnel'];
 
 class CongeRequest {
   final String type;
-  final String remplacant; 
+  final int? remplacantId; 
   final DateTime dateDebut;
   final DateTime dateFin;
   final String motif; 
 
   const CongeRequest({
     required this.type,
-    required this.remplacant,
+    this.remplacantId,
     required this.dateDebut,
     required this.dateFin,
     required this.motif,

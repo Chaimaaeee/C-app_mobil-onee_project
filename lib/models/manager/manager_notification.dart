@@ -11,6 +11,8 @@ class ManagerNotification {
   final ManagerNotificationType type;
   final int? demandeId;
   final String? demandeType;
+  final String? demandeLabel;
+  final String? agentName;
   final String? suivi;
   bool isRead;
 
@@ -21,6 +23,8 @@ class ManagerNotification {
     required this.type,
     this.demandeId,
     this.demandeType,
+    this.demandeLabel,
+    this.agentName,
     this.suivi,
     this.isRead = false,
   });
